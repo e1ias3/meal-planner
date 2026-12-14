@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Household Meals</title>
+<meta name="claude:search" content="A mobile-first household meal planner with weekly meal slots, a recipe book, a shared pantry and freezer inventory, and an aisle-sorted grocery list. Photograph a shelf to log what is on hand with best-by dates, scan barcodes or nutrition labels, and see which recipes you can make from what you have. Warm cream and sage styling; resembles a recipe-box or meal-prep app.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Work+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -192,6 +193,96 @@
   /* --- Toast --- */
   .toast{position:fixed; bottom:80px; left:50%; transform:translateX(-50%); background:var(--ink); color:var(--cream); padding:10px 20px; border-radius:8px; font-size:13px; z-index:20; opacity:0; transition:opacity 0.3s; pointer-events:none;}
   .toast.show{opacity:1;}
+
+  /* --- Household safety (v2) --- */
+  .household-btn{position:fixed; top:14px; right:52px; background:none; border:none; font-size:20px; z-index:6; color:var(--muted);}
+  .meal-slot{flex-wrap:wrap;}
+  .slot-warn{flex-basis:100%; font-size:11px; color:var(--danger); padding-left:79px; margin-top:-2px;}
+  .chips{display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;}
+  .chip-warn{background:#F6E3DF; color:var(--danger); border-radius:6px; padding:3px 8px; font-size:11px; font-weight:500;}
+  .chip-safe{background:#E3EBDD; color:var(--sage-dark); border-radius:6px; padding:3px 8px; font-size:11px; font-weight:500;}
+  .chip-hint{background:var(--tag); color:var(--muted); border-radius:6px; padding:3px 8px; font-size:11px;}
+  .safety-banner{background:#F6E3DF; border:1px solid #E5BFB8; color:var(--danger); border-radius:10px; padding:10px 14px; font-size:13px; margin-bottom:12px;}
+  .safety-banner.ok{background:#E3EBDD; border-color:#C9D8BF; color:var(--sage-dark);}
+  .ing-list li.flagged{color:var(--danger); font-weight:500;}
+  .member-card{background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px; margin-bottom:10px;}
+  .member-head{display:flex; gap:8px; align-items:center; margin-bottom:8px;}
+  .member-head input{flex:1; padding:8px 10px; border:1px solid var(--line); border-radius:8px; font-size:14px; font-family:inherit; background:var(--cream);}
+  .member-head button{background:none; border:none; color:var(--danger); font-size:16px; opacity:0.6;}
+  .fine-print{font-size:11px; color:var(--muted); line-height:1.5; margin:8px 0 14px;}
+  .data-row{display:flex; gap:8px; flex-wrap:wrap;}
+  .data-row button, .data-row label{font-size:12px; padding:7px 12px; border-radius:8px; border:1px solid var(--line); background:var(--card); color:var(--muted); cursor:pointer;}
+
+  /* --- Pantry (v3) --- */
+  .topbar h1{display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; padding-right:84px;}
+  .sync-pill{display:inline-block; font-family:'Work Sans',sans-serif; font-size:11px; font-weight:500; color:var(--muted); background:var(--tag); border-radius:999px; padding:2px 9px; margin:-6px 0 10px;}
+  .sync-pill.live{background:#E3EBDD; color:var(--sage-dark);}
+  .sync-pill.error,.sync-pill.waiting{background:#F6E3DF; color:var(--danger);}
+  .tabs{gap:18px; overflow-x:auto;}
+  .tab{white-space:nowrap;}
+  .pantry-actions{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin-bottom:12px;}
+  .pantry-actions button{display:flex; flex-direction:column; align-items:center; gap:4px; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 6px; font-size:20px; color:var(--sage-dark); min-height:72px;}
+  .pantry-actions button span{font-size:12px; color:var(--ink); font-weight:500;}
+  .pantry-actions button:active{background:var(--tag);}
+  .loc-head{display:flex; align-items:center; gap:8px; font-family:'Fraunces',serif; font-weight:600; font-size:15px; margin:16px 0 8px;}
+  .p-item{display:flex; align-items:center; gap:10px; background:var(--card); border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin-bottom:6px; cursor:pointer;}
+  .p-main{flex:1; min-width:0;}
+  .p-name{font-size:15px; font-weight:500; overflow-wrap:anywhere;}
+  .p-brand{font-weight:400; color:var(--muted); font-size:12px;}
+  .p-meta{display:flex; gap:6px; flex-wrap:wrap; margin-top:4px; align-items:center;}
+  .p-date{font-size:11px; color:var(--muted);}
+  .p-date.near{color:#8A6D1F;}
+  .p-date.soon,.p-date.expired{color:var(--danger); font-weight:600;}
+  .p-date.missing{border:1px dashed var(--line); border-radius:6px; padding:1px 6px;}
+  .tag-dim{opacity:0.7;}
+  .p-qty{display:flex; align-items:center; gap:2px; flex-shrink:0;}
+  .p-qty span{font-size:13px; min-width:44px; text-align:center; color:var(--ink);}
+  .p-qty button{width:36px; height:36px; border-radius:50%; border:1px solid var(--line); background:var(--cream); font-size:18px; color:var(--sage-dark); line-height:1;}
+  .pill-soon{background:#F6E3DF; color:var(--danger);}
+  .link-btn{background:none; border:none; color:var(--sage); font-size:13px; padding:4px 0 10px; text-decoration:underline;}
+  .row2{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:10px;}
+  .date-row{display:flex; gap:8px; align-items:center;}
+  .date-row input{flex:1;}
+  .mini-btn{flex-shrink:0; font-size:13px; padding:10px 12px; border-radius:10px; border:1px solid var(--line); background:var(--card); color:var(--sage-dark); cursor:pointer;}
+  .nutri-box{background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px;}
+  .nutri-head{font-family:'Fraunces',serif; font-weight:600; margin-bottom:8px;}
+  .btn-secondary.danger{color:var(--danger);}
+  .seg{display:flex; gap:6px; margin-bottom:14px; flex-wrap:wrap;}
+  .seg button{flex:1; min-height:44px; border-radius:10px; border:1px solid var(--line); background:var(--card); font-size:14px; color:var(--muted);}
+  .seg button.on{background:var(--sage); border-color:var(--sage); color:#fff;}
+  .lbl{display:block; font-size:13px; color:var(--muted); font-weight:500; margin-bottom:6px;}
+  .shot-row{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:10px;}
+  .shot{display:flex; align-items:center; justify-content:center; text-align:center; cursor:pointer; min-height:52px;}
+  .tips{font-size:13px; color:var(--muted); padding-left:18px; margin:14px 0 4px; line-height:1.5;}
+  .spinner{width:28px; height:28px; border:3px solid var(--line); border-top-color:var(--sage); border-radius:50%; margin:0 auto 12px; animation:spin 0.9s linear infinite;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+  @media (prefers-reduced-motion: reduce){.spinner{animation:none;}}
+  .rv{background:var(--card); border:1px solid var(--line); border-radius:12px; padding:10px 12px; margin-bottom:8px;}
+  .rv.off{opacity:0.5;}
+  .rv-top{display:flex; align-items:center; gap:8px;}
+  .rv-top input[type=checkbox]{width:22px; height:22px; accent-color:var(--sage); flex-shrink:0;}
+  .rv-name{flex:1; min-width:0; font-size:16px; font-weight:500; border:1px solid transparent; border-radius:8px; padding:6px 8px; background:transparent; font-family:inherit;}
+  .rv-name:focus{border-color:var(--sage); outline:none; background:var(--cream);}
+  .rv-sub{font-size:12px; color:var(--muted); margin:0 0 4px 30px;}
+  .rv-grid{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px 8px; margin-top:6px;}
+  .rv-grid label{font-size:11px; color:var(--muted); display:flex; flex-direction:column; gap:2px;}
+  .rv-grid input,.rv-grid select{font-size:16px; padding:7px 8px; border:1px solid var(--line); border-radius:8px; background:var(--cream); font-family:inherit; width:100%;}
+  .rv-note{font-size:11px; color:var(--muted); margin-top:6px;}
+  .slot-cook{background:none; border:1px solid var(--line); border-radius:8px; font-size:11px; color:var(--sage-dark); padding:4px 8px; white-space:nowrap;}
+  .cooked-badge{font-size:10px; color:var(--sage-dark); background:#E3EBDD; border-radius:4px; padding:1px 6px; font-weight:600;}
+  .have-note{display:block; font-size:11px; color:var(--muted);}
+  .have-note.ok{color:var(--sage-dark); display:inline; margin-left:8px;}
+  .ing-list .have-note{display:inline; margin-left:8px;}
+  .covered{margin-top:16px; font-size:13px; color:var(--muted);}
+  .covered summary{cursor:pointer; padding:8px 0; font-family:'Fraunces',serif; font-weight:600; color:var(--ink);}
+  .covered-row{display:flex; justify-content:space-between; gap:8px; padding:6px 2px; border-bottom:1px solid var(--line);}
+  .chip-soon{background:#FBEFD5; color:#8A6D1F; border-radius:6px; padding:3px 8px; font-size:11px; font-weight:500;}
+  .make-row{display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;}
+  .idea h3{font-size:16px;}
+  .modal{position:relative;}
+  .modal-close{width:44px; height:44px; top:8px; right:8px;}
+  input,select,textarea{font-size:16px;}
+  :focus-visible{outline:2px solid var(--sage); outline-offset:2px;}
 </style>
 </head>
 <body>
@@ -312,6 +403,48 @@ var DIETARY_TAGS = [
 var DAYS_TO_PLAN = 7;
 
 // ══════════════════════════════════════════════════════════════
+// HOUSEHOLD RESTRICTIONS (ingredient-name matching; always read labels)
+// ══════════════════════════════════════════════════════════════
+
+var RESTRICTIONS = {
+  gluten:   { label:'Gluten',
+    kw:['flour','wheat','bread','pasta','spaghetti','linguine','fettuccine','penne','macaroni','noodle','couscous','barley','rye','semolina','tortilla','bun','roll','cracker','breadcrumb','bread crumb','panko','soy sauce','seitan','orzo','farro','bulgur','cake','cookie','pita','naan','bagel','pizza dough','dumpling','beer','malt','crouton','gnocchi','udon','ramen','pretzel'],
+    safe:['rice flour','corn flour','coconut flour','chickpea flour','almond flour','oat flour','buckwheat','rice noodle','rice paper','rice pasta','corn tortilla','cornbread','corn starch','cornstarch','tamari','root beer','butter','cake flour gluten-free'],
+    freeRe:/gluten[- ]?free/i },
+  dairy:    { label:'Dairy / milk',
+    kw:['milk','cheese','butter','cream','yogurt','yoghurt','whey','casein','ghee','parmesan','mozzarella','cheddar','ricotta','feta','custard','buttermilk','kefir','half-and-half','half and half','ice cream','sour cream','paneer','mascarpone','gouda','brie','provolone','pecorino','queso','lactose','cream cheese'],
+    safe:['coconut milk','almond milk','oat milk','soy milk','rice milk','cashew milk','coconut cream','cocoa butter','peanut butter','almond butter','cashew butter','nut butter','sunflower butter','seed butter','butternut','cream of tartar','shea butter','milk chocolate-free','plant-based butter','vegan butter','vegan cheese','dairy-free'],
+    freeRe:/dairy[- ]?free|non[- ]?dairy|vegan (butter|cheese|yogurt|cream)/i },
+  treenuts: { label:'Tree nuts',
+    kw:['almond','walnut','pecan','cashew','pistachio','hazelnut','macadamia','brazil nut','pine nut','chestnut','marzipan','praline','nutella','filbert','gianduja','nut butter','mixed nuts','nut milk'],
+    safe:['water chestnut','peanut','butternut','nutmeg','doughnut','donut','nut-free'],
+    freeRe:/nut[- ]?free/i },
+  peanuts:  { label:'Peanuts', kw:['peanut','groundnut'], safe:[], freeRe:/peanut[- ]?free/i },
+  eggs:     { label:'Eggs', kw:['egg','eggs','mayonnaise','mayo','meringue','aioli'], safe:['eggplant','egg-free','vegan mayo'], freeRe:/egg[- ]?free/i },
+  shellfish:{ label:'Shellfish', kw:['shrimp','prawn','crab','lobster','scallop','clam','mussel','oyster','crawfish','crayfish','langoustine'], safe:[], freeRe:null },
+  soy:      { label:'Soy', kw:['soy','soya','tofu','tempeh','edamame','miso','tamari','soy sauce'], safe:['soy-free'], freeRe:/soy[- ]?free/i },
+  redmeat:  { label:'Red meat',
+    kw:['beef','steak','pork','bacon','ham','sausage','lamb','veal','venison','bison','brisket','ribs','chorizo','salami','pepperoni','prosciutto','meatball','hot dog','meatloaf','pancetta','mutton','goat','oxtail','ground meat','burger patty'],
+    safe:['turkey bacon','turkey sausage','chicken sausage','plant-based','vegan','veggie','vegetarian','beyond','impossible'],
+    freeRe:null },
+  fish:     { label:'Fish',
+    kw:['fish','salmon','tuna','cod','tilapia','halibut','trout','sardine','anchovy','anchovies','mackerel','haddock','snapper','bass','mahi','swordfish','catfish','herring','pollock','fish sauce','caesar dressing','worcestershire'],
+    safe:['fish-free'], freeRe:null,
+    maybe:['worcestershire','caesar dressing'] }
+};
+var RESTRICTION_ORDER = ['gluten','dairy','treenuts','peanuts','eggs','shellfish','soy','redmeat','fish'];
+
+function escRe(t){ return t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'); }
+(function compileRestrictions(){
+  for (var k in RESTRICTIONS) {
+    var r = RESTRICTIONS[k];
+    r.kwRe = new RegExp('\\b(' + r.kw.map(escRe).join('|') + ')(s|es)?\\b','i');
+    r.safeRe = r.safe.length ? new RegExp(r.safe.map(escRe).join('|'),'ig') : null;
+  }
+})();
+
+
+// ══════════════════════════════════════════════════════════════
 // STATE
 // ══════════════════════════════════════════════════════════════
 
@@ -327,7 +460,14 @@ var state = {
   recipeDetail: null,
   searchQuery: '',
   activeTagFilter: null,
-  showTotalNutrition: false
+  showTotalNutrition: false,
+  household: [],
+  safeOnly: false,
+  pantry: [],            // shared inventory: one entry per item on a shelf
+  groceryChecked: {},    // ticks on auto-generated grocery lines
+  pantryFilter: 'all',
+  pantrySearch: '',
+  canMakeSort: false
 };
 
 // ══════════════════════════════════════════════════════════════
@@ -336,15 +476,21 @@ var state = {
 
 var STORAGE_KEY = 'household-meals-v1';
 
+function lsGet(k) { try { return localStorage.getItem(k); } catch(e) { return null; } }
+function lsSet(k, v) { try { localStorage.setItem(k, v); } catch(e) {} }
+
 function loadState() {
   try {
-    var raw = localStorage.getItem(STORAGE_KEY);
+    var raw = lsGet(STORAGE_KEY);
     if (raw) {
       var saved = JSON.parse(raw);
       state.recipes = saved.recipes || [];
       state.mealPlan = saved.mealPlan || {};
       state.groceryItems = saved.groceryItems || [];
+      state.groceryChecked = saved.groceryChecked || {};
       state.pantryExclusions = saved.pantryExclusions || DEFAULT_PANTRY.slice();
+      state.household = saved.household || [];
+      state.pantry = saved.pantry || [];
     } else {
       state.pantryExclusions = DEFAULT_PANTRY.slice();
     }
@@ -360,12 +506,16 @@ function saveState() {
       recipes: state.recipes,
       mealPlan: state.mealPlan,
       groceryItems: state.groceryItems,
-      pantryExclusions: state.pantryExclusions
+      groceryChecked: state.groceryChecked,
+      pantryExclusions: state.pantryExclusions,
+      household: state.household,
+      pantry: state.pantry
     };
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
+    lsSet(STORAGE_KEY, JSON.stringify(toSave));
   } catch(e) {
     console.error('saveState error:', e);
   }
+  syncPush();
 }
 
 // ══════════════════════════════════════════════════════════════
@@ -383,14 +533,18 @@ function showToast(msg) {
   setTimeout(function() { t.classList.remove('show'); }, 2000);
 }
 
+function isoLocal(d) {
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+
 function todayISO() {
-  return new Date().toISOString().slice(0, 10);
+  return isoLocal(new Date());
 }
 
 function dateOffset(days) {
   var d = new Date();
   d.setDate(d.getDate() + days);
-  return d.toISOString().slice(0, 10);
+  return isoLocal(d);
 }
 
 function getWeekStart() {
@@ -399,14 +553,14 @@ function getWeekStart() {
   var day = d.getDay(); // 0=Sun, 1=Mon, ...
   var mondayOffset = day === 0 ? -6 : 1 - day;
   d.setDate(d.getDate() + mondayOffset);
-  state.weekStart = d.toISOString().slice(0, 10);
+  state.weekStart = isoLocal(d);
   return state.weekStart;
 }
 
 function addDays(dateStr, n) {
-  var d = new Date(dateStr);
+  var d = new Date(dateStr + 'T00:00:00');
   d.setDate(d.getDate() + n);
-  return d.toISOString().slice(0, 10);
+  return isoLocal(d);
 }
 
 function formatDateLabel(dateStr) {
@@ -462,10 +616,13 @@ function esc(str) {
 
 function generateGroceryList() {
   var rawList = [];
+  var today = todayISO();
 
-  // Step 1: COLLECT ingredients from planned meals
+  // Step 1: COLLECT ingredients from planned meals (skip meals already cooked or in the past)
   for (var key in state.mealPlan) {
     var meal = state.mealPlan[key];
+    if (meal.cooked) continue;
+    if (meal.date && meal.date < today) continue;
     if (meal.recipeId) {
       var recipe = findRecipe(meal.recipeId);
       if (recipe && recipe.ingredients) {
@@ -492,20 +649,20 @@ function generateGroceryList() {
     var dedupeKey = normName + '::' + item.unit;
     if (deduped[dedupeKey]) {
       deduped[dedupeKey].quantity += item.quantity;
-      // merge fromRecipes
       item.fromRecipes.forEach(function(rid) {
         if (deduped[dedupeKey].fromRecipes.indexOf(rid) === -1) {
           deduped[dedupeKey].fromRecipes.push(rid);
         }
       });
     } else {
+      var autoId = 'auto_' + dedupeKey.replace(/[^a-z0-9]+/g, '_');
       deduped[dedupeKey] = {
-        id: uid(),
+        id: autoId,
         name: item.name,
         quantity: item.quantity,
         unit: item.unit,
         category: item.category,
-        checked: false,
+        checked: !!state.groceryChecked[autoId],
         source: 'auto',
         fromRecipes: item.fromRecipes
       };
@@ -513,13 +670,25 @@ function generateGroceryList() {
   }
   var dedupedList = Object.keys(deduped).map(function(k) { return deduped[k]; });
 
-  // Handle same-name different-unit: keep separate but group visually by name
-  // (already separate entries due to different dedupeKey)
-
-  // Step 3: EXCLUDE pantry staples
+  // Step 3: EXCLUDE pantry staples, then SUBTRACT what the pantry already holds
+  var covered = [];
   dedupedList = dedupedList.filter(function(item) {
-    return !isExcluded(item.name);
+    if (isExcluded(item.name)) return false;
+    var h = pantryHave(item.name, item.quantity, item.unit);
+    if (!h.matches.length) return true;
+    if (h.enough) {
+      covered.push({ name: item.name, note: 'have ' + h.label });
+      return false;
+    }
+    if (h.have != null && h.have > 0) {
+      item.quantity = Math.max(0, Math.round((item.quantity - h.have) * 100) / 100);
+      item.haveNote = 'have ' + h.label;
+    } else {
+      item.haveNote = 'have ' + h.label + ', check amount';
+    }
+    return true;
   });
+  state._covered = covered;
 
   // Step 4: AUTO-CATEGORIZE
   dedupedList.forEach(function(item) {
@@ -528,23 +697,13 @@ function generateGroceryList() {
     }
   });
 
-  // Step 5: SORT by aisle
-  dedupedList.sort(function(a, b) {
-    var ai = AISLE_ORDER.indexOf(a.category);
-    var bi = AISLE_ORDER.indexOf(b.category);
-    if (ai === -1) ai = AISLE_ORDER.length;
-    if (bi === -1) bi = AISLE_ORDER.length;
-    if (ai !== bi) return ai - bi;
-    return a.name.localeCompare(b.name);
-  });
-
-  // Step 6: MERGE manual additions
+  // Step 5: MERGE manual additions
   var manualItems = state.groceryItems.filter(function(item) {
     return item.source === 'manual';
   });
   var allItems = dedupedList.concat(manualItems);
 
-  // Re-sort all items (manual items should also be in aisle order)
+  // Step 6: SORT by aisle
   allItems.sort(function(a, b) {
     var ai = AISLE_ORDER.indexOf(a.category);
     var bi = AISLE_ORDER.indexOf(b.category);
@@ -568,6 +727,55 @@ function findRecipe(id) {
   return null;
 }
 
+
+// ══════════════════════════════════════════════════════════════
+// SAFETY CHECK
+// ══════════════════════════════════════════════════════════════
+
+function ingredientHit(name, key) {
+  var r = RESTRICTIONS[key];
+  var text = ' ' + String(name || '').toLowerCase() + ' ';
+  if (r.freeRe && r.freeRe.test(text)) return null;
+  if (r.safeRe) text = text.replace(r.safeRe, ' ');
+  var m = text.match(r.kwRe);
+  return m ? m[1] : null;
+}
+
+// Returns [{member, key, label, ingredient, maybe}] for a recipe across the household
+function recipeConflicts(recipe) {
+  var out = [];
+  if (!recipe || !recipe.ingredients) return out;
+  for (var mi = 0; mi < state.household.length; mi++) {
+    var mem = state.household[mi];
+    for (var ki = 0; ki < (mem.avoid || []).length; ki++) {
+      var key = mem.avoid[ki];
+      if (!RESTRICTIONS[key]) continue;
+      for (var i = 0; i < recipe.ingredients.length; i++) {
+        var hit = ingredientHit(recipe.ingredients[i].name, key);
+        if (hit) {
+          var maybe = (RESTRICTIONS[key].maybe || []).indexOf(hit.toLowerCase()) !== -1;
+          out.push({ member: mem.name || 'Member', key: key, label: RESTRICTIONS[key].label, ingredient: recipe.ingredients[i].name, maybe: maybe, ingIndex: i });
+          break;
+        }
+      }
+    }
+  }
+  return out;
+}
+
+function conflictSummary(conf) {
+  // group by member
+  var by = {};
+  for (var i = 0; i < conf.length; i++) {
+    var c = conf[i];
+    if (!by[c.member]) by[c.member] = [];
+    by[c.member].push(c.label + (c.maybe ? '?' : '') + ' (' + c.ingredient + ')');
+  }
+  var parts = [];
+  for (var m in by) parts.push(m + ': ' + by[m].join(', '));
+  return parts;
+}
+
 function getMealKey(date, mealType) {
   return date + ':' + mealType;
 }
@@ -588,22 +796,27 @@ function render() {
     return;
   }
 
+  var tabs = [['meals','Meals'],['recipes','Recipes'],['pantry','Pantry'],['groceries','Groceries']];
   var html = '';
   html += '<div class="topbar">';
   html += '<h1>Household Meals</h1>';
+  html += '<div class="sync-pill ' + sync.status + '">' + esc(syncLabel()) + '</div>';
   html += '<div class="tabs">';
-  html += '<button class="tab ' + (state.activeTab === 'meals' ? 'active' : '') + '" onclick="setTab(\'meals\')">Meals</button>';
-  html += '<button class="tab ' + (state.activeTab === 'recipes' ? 'active' : '') + '" onclick="setTab(\'recipes\')">Recipes</button>';
-  html += '<button class="tab ' + (state.activeTab === 'groceries' ? 'active' : '') + '" onclick="setTab(\'groceries\')">Groceries</button>';
+  for (var ti = 0; ti < tabs.length; ti++) {
+    html += '<button class="tab ' + (state.activeTab === tabs[ti][0] ? 'active' : '') + '" onclick="setTab(\'' + tabs[ti][0] + '\')">' + tabs[ti][1] + '</button>';
+  }
   html += '</div>';
   html += '</div>';
-  html += '<button class="settings-btn" onclick="openPantry()">⚙️</button>';
+  html += '<button class="household-btn" onclick="openHousehold()" title="Household">👥</button>';
+  html += '<button class="settings-btn" onclick="openPantry()" title="Settings">⚙️</button>';
   html += '<main>';
 
   if (state.activeTab === 'meals') {
     html += renderMealsTab();
   } else if (state.activeTab === 'recipes') {
     html += renderRecipesTab();
+  } else if (state.activeTab === 'pantry') {
+    html += renderPantryTab();
   } else if (state.activeTab === 'groceries') {
     html += renderGroceriesTab();
   }
@@ -615,6 +828,9 @@ function render() {
     html += '<button class="fab" onclick="openAddMeal()">+ Add Meal</button>';
   } else if (state.activeTab === 'recipes') {
     html += '<button class="fab" onclick="openAddRecipe()">+ Add Recipe</button>';
+  } else if (state.activeTab === 'pantry') {
+    if (ai.sample && ai.images) html += '<button class="fab" onclick="openPhotoScan(\'shelf\')">📷 Add from a shelf photo</button>';
+    else html += '<button class="fab" onclick="openNewPantryItem()">+ Add to pantry</button>';
   } else if (state.activeTab === 'groceries') {
     html += '<button class="fab" onclick="openAddItem()">+ Add Item</button>';
   }
@@ -654,7 +870,16 @@ function renderMealsTab() {
       } else if (meal && meal.recipeId) {
         var recipe = findRecipe(meal.recipeId);
         html += '<span class="meal-content">' + (recipe ? esc(recipe.title) : '?') + '</span>';
+        if (recipe) {
+          if (meal.cooked) {
+            html += '<span class="cooked-badge" title="Ingredients taken out of the pantry">cooked</span>';
+          } else {
+            html += '<button class="slot-cook" onclick="markCooked(\'' + key + '\')" title="Mark cooked and take the ingredients out of the pantry">✓ Cooked</button>';
+          }
+        }
         html += '<button class="slot-clear" onclick="clearMeal(\'' + date + '\',\'' + mt.id + '\')">✕</button>';
+        var slotConf = recipe ? recipeConflicts(recipe) : [];
+        if (slotConf.length) html += '<span class="slot-warn">⚠ ' + esc(conflictSummary(slotConf).join(' · ')) + '</span>';
       } else {
         // Show dropdown
         html += renderMealSelector(date, mt.id);
@@ -672,7 +897,8 @@ function renderMealSelector(date, mealType) {
   html += '<option value="">— add —</option>';
   html += '<option value="__freetext__">✏️ Free text...</option>';
   for (var i = 0; i < state.recipes.length; i++) {
-    html += '<option value="' + state.recipes[i].id + '">' + esc(state.recipes[i].title) + '</option>';
+    var flagged = state.household.length && recipeConflicts(state.recipes[i]).length;
+    html += '<option value="' + esc(state.recipes[i].id) + '">' + (flagged ? '⚠ ' : '') + esc(state.recipes[i].title) + '</option>';
   }
   html += '</select>';
   return html;
@@ -684,6 +910,14 @@ function renderRecipesTab() {
   var html = '';
   html += '<input class="search-box" type="text" placeholder="🔍 Search recipes..." value="' + esc(state.searchQuery) + '" oninput="setSearch(this.value)">';
 
+  var hasPantry = activePantry().length > 0;
+  if (hasPantry) {
+    html += '<div class="make-row">';
+    html += '<button class="pill' + (state.canMakeSort ? ' active' : '') + '" onclick="toggleCanMake()">🥫 What can we make?</button>';
+    if (ai.sample) html += '<button class="pill" onclick="openIdeas()">✨ New ideas from the pantry</button>';
+    html += '</div>';
+  }
+
   // Tag filters
   html += '<div class="filter-pills">';
   html += '<button class="pill ' + (!state.activeTagFilter ? 'active' : '') + '" onclick="setTagFilter(null)">All</button>';
@@ -691,10 +925,14 @@ function renderRecipesTab() {
     var tag = DIETARY_TAGS[i];
     html += '<button class="pill ' + (state.activeTagFilter === tag ? 'active' : '') + '" onclick="setTagFilter(\'' + tag + '\')">' + tag + '</button>';
   }
+  if (state.household.length) {
+    html += '<button class="pill ' + (state.safeOnly ? 'active' : '') + '" onclick="toggleSafeOnly()">✓ Safe for everyone</button>';
+  }
   html += '</div>';
 
   // Filter recipes
   var filtered = state.recipes.filter(function(r) {
+    if (state.safeOnly && recipeConflicts(r).length) return false;
     if (state.activeTagFilter && (!r.dietaryTags || r.dietaryTags.indexOf(state.activeTagFilter) === -1)) {
       return false;
     }
@@ -705,6 +943,15 @@ function renderRecipesTab() {
     return true;
   });
 
+  var cover = {};
+  if (hasPantry) {
+    filtered.forEach(function(r) { cover[r.id] = recipeCoverage(r); });
+    if (state.canMakeSort) {
+      filtered = filtered.slice().sort(function(a, b) { return cover[b.id].score - cover[a.id].score; });
+      html += '<p class="fine-print" style="margin-top:0;">Sorted by how much of each recipe is already on hand. Recipes that use food expiring soon come first. Staples from Settings count as on hand.</p>';
+    }
+  }
+
   if (filtered.length === 0) {
     html += '<div class="empty"><strong>No recipes yet</strong>Add your first recipe to start meal planning.</div>';
   } else {
@@ -712,8 +959,8 @@ function renderRecipesTab() {
       var r = filtered[i];
       html += '<div class="card recipe-card">';
       html += '<div class="title-row">';
-      html += '<h3 onclick="viewRecipe(\'' + r.id + '\')">' + esc(r.title) + '</h3>';
-      html += '<button class="del-btn" onclick="deleteRecipe(\'' + r.id + '\')">✕</button>';
+      html += '<h3 onclick="viewRecipe(\'' + esc(r.id) + '\')">' + esc(r.title) + '</h3>';
+      html += '<button class="del-btn" onclick="deleteRecipe(\'' + esc(r.id) + '\')">✕</button>';
       html += '</div>';
       html += '<div class="meta">' + (r.servings || 4) + ' servings';
       if (r.prepTime || r.cookTime) {
@@ -724,12 +971,35 @@ function renderRecipesTab() {
       if (r.dietaryTags && r.dietaryTags.length) {
         html += '<div class="tags">';
         for (var t = 0; t < r.dietaryTags.length; t++) {
-          html += '<span class="tag">' + r.dietaryTags[t] + '</span>';
+          html += '<span class="tag">' + esc(r.dietaryTags[t]) + '</span>';
         }
         html += '</div>';
       }
+      if (cover[r.id] && cover[r.id].total) {
+        var cv = cover[r.id];
+        html += '<div class="chips">';
+        html += '<span class="' + (cv.missing.length ? 'chip-hint' : 'chip-safe') + '">🥫 Have ' + cv.have + ' of ' + cv.total + '</span>';
+        if (cv.missing.length) html += '<span class="chip-hint">Need: ' + esc(cv.missing.slice(0, 4).join(', ')) + (cv.missing.length > 4 ? '…' : '') + '</span>';
+        if (cv.expiring.length) html += '<span class="chip-soon">Uses up ' + esc(cv.expiring.slice(0, 2).join(', ')) + '</span>';
+        html += '</div>';
+      }
+      if (state.household.length) {
+        var rc = recipeConflicts(r);
+        html += '<div class="chips">';
+        if (!r.ingredients || !r.ingredients.length) {
+          html += '<span class="chip-hint">No ingredients to check</span>';
+        } else if (!rc.length) {
+          html += '<span class="chip-safe">✓ No flags for ' + state.household.length + ' member' + (state.household.length > 1 ? 's' : '') + '</span>';
+        } else {
+          var parts = conflictSummary(rc);
+          for (var pi = 0; pi < parts.length; pi++) html += '<span class="chip-warn">⚠ ' + esc(parts[pi]) + '</span>';
+        }
+        html += '</div>';
+      } else {
+        html += '<div class="chips"><button class="pill" onclick="openHousehold()">👥 Set up household checks</button></div>';
+      }
       html += '<div class="actions">';
-      html += '<button class="pill" onclick="editRecipe(\'' + r.id + '\')">✏️ Edit</button>';
+      html += '<button class="pill" onclick="editRecipe(\'' + esc(r.id) + '\')">✏️ Edit</button>';
       html += '</div>';
       html += '</div>';
     }
@@ -742,6 +1012,7 @@ function renderRecipesTab() {
 
 function renderGroceriesTab() {
   var items = generateGroceryList();
+  var covered = state._covered || [];
   var checkedCount = items.filter(function(i) { return i.checked; }).length;
 
   var html = '';
@@ -750,14 +1021,16 @@ function renderGroceriesTab() {
   html += '<span class="count">' + items.length + ' items · ' + checkedCount + ' checked</span>';
   html += '</div>';
 
-  if (items.length === 0) {
+  if (items.length === 0 && covered.length === 0) {
     html += '<div class="empty"><strong>Your list is empty</strong>Plan some meals or add items manually.</div>';
     return html;
   }
 
   html += '<div class="grocery-actions">';
+  if (checkedCount) html += '<button onclick="checkedToPantry()">🥫 Put checked in pantry</button>';
   html += '<button onclick="clearChecked()">✓ Clear Checked</button>';
   html += '<button onclick="resetList()">↻ Reset List</button>';
+  html += '<button onclick="copyGroceries()">⧉ Copy list</button>';
   html += '</div>';
 
   // Group by aisle
@@ -781,25 +1054,33 @@ function renderGroceriesTab() {
     html += '<span class="aisle-name">' + AISLE_LABELS[aisle] + '</span>';
     html += '<span class="aisle-count">' + remainingCount + '</span>';
     html += '</div>';
-    html += '<div class="aisle-items" style="max-height:' + (isCollapsed ? '0' : (aisleItems.length * 60 + 20)) + 'px">';
+    html += '<div class="aisle-items">';
     for (var ii = 0; ii < aisleItems.length; ii++) {
       var item = aisleItems[ii];
       html += '<div class="grocery-item' + (item.checked ? ' checked' : '') + '">';
-      html += '<div class="checkbox' + (item.checked ? ' checked' : '') + '" onclick="toggleCheck(\'' + item.id + '\')"></div>';
-      html += '<span class="item-name">' + esc(item.name) + '</span>';
-      if (item.quantity && item.unit) {
-        html += '<span class="item-qty">' + item.quantity + ' ' + item.unit + '</span>';
-      } else if (item.quantity) {
-        html += '<span class="item-qty">' + item.quantity + '</span>';
+      html += '<div class="checkbox' + (item.checked ? ' checked' : '') + '" onclick="toggleCheck(\'' + esc(item.id) + '\')"></div>';
+      html += '<span class="item-name">' + esc(item.name);
+      if (item.haveNote) html += '<span class="have-note">' + esc(item.haveNote) + '</span>';
+      html += '</span>';
+      if (item.quantity) {
+        html += '<span class="item-qty">' + fmtQty(item.quantity) + (item.unit ? ' ' + esc(item.unit) : '') + '</span>';
       }
       if (item.source === 'manual') {
         html += '<span class="manual-badge">manual</span>';
+        html += '<button class="item-del" onclick="removeItem(\'' + esc(item.id) + '\')">✕</button>';
       }
-      html += '<button class="item-del" onclick="removeItem(\'' + item.id + '\')">✕</button>';
       html += '</div>';
     }
     html += '</div>';
     html += '</div>';
+  }
+
+  if (covered.length) {
+    html += '<details class="covered"><summary>🥫 Already in the pantry (' + covered.length + ')</summary>';
+    for (var k = 0; k < covered.length; k++) {
+      html += '<div class="covered-row"><span>' + esc(covered[k].name) + '</span><span class="item-qty">' + esc(covered[k].note) + '</span></div>';
+    }
+    html += '</details>';
   }
 
   return html;
@@ -825,19 +1106,39 @@ function renderRecipeDetail() {
   if (r.dietaryTags && r.dietaryTags.length) {
     html += '<div class="tags">';
     for (var t = 0; t < r.dietaryTags.length; t++) {
-      html += '<span class="tag">' + r.dietaryTags[t] + '</span>';
+      html += '<span class="tag">' + esc(r.dietaryTags[t]) + '</span>';
     }
     html += '</div>';
   }
 
+  var detailConf = state.household.length ? recipeConflicts(r) : [];
+  var flaggedIdx = {};
+  for (var fi = 0; fi < detailConf.length; fi++) flaggedIdx[detailConf[fi].ingIndex] = true;
+  if (state.household.length) {
+    if (detailConf.length) {
+      html += '<div class="safety-banner"><strong>⚠ Check before cooking</strong><br>' + esc(conflictSummary(detailConf).join(' · ')) + '<div class="fine-print" style="margin:6px 0 0;color:inherit;">Matched on ingredient names only. A "?" means it may contain it. Always read labels.</div></div>';
+    } else {
+      html += '<div class="safety-banner ok">✓ No flags for anyone in the household. <span style="font-size:11px;">(Names only, so still read labels.)</span></div>';
+    }
+  }
+
   if (r.ingredients && r.ingredients.length) {
+    var hasPantry = activePantry().length > 0;
     html += '<h3>Ingredients</h3><ul class="ing-list">';
     for (var i = 0; i < r.ingredients.length; i++) {
       var ing = r.ingredients[i];
-      html += '<li><span class="ing-qty">';
-      if (ing.quantity) html += ing.quantity;
-      if (ing.unit) html += ' ' + ing.unit;
-      html += '</span>' + esc(ing.name) + '</li>';
+      html += '<li' + (flaggedIdx[i] ? ' class="flagged"' : '') + '><span class="ing-qty">';
+      if (ing.quantity) html += esc(String(ing.quantity));
+      if (ing.unit) html += ' ' + esc(ing.unit);
+      html += '</span>' + esc(ing.name);
+      if (hasPantry) {
+        if (isExcluded(ing.name)) html += '<span class="have-note">staple</span>';
+        else {
+          var h = pantryHave(ing.name, parseFloat(ing.quantity) || 0, ing.unit || '');
+          if (h.matches.length) html += '<span class="have-note ok">✓ have ' + esc(h.label) + '</span>';
+        }
+      }
+      html += '</li>';
     }
     html += '</ul>';
   }
@@ -851,7 +1152,7 @@ function renderRecipeDetail() {
   html += renderNutritionSection(r);
 
   html += '</main>';
-  html += '<button class="fab" onclick="editRecipe(\'' + r.id + '\')">✏️ Edit Recipe</button>';
+  html += '<button class="fab" onclick="editRecipe(\'' + esc(r.id) + '\')">✏️ Edit Recipe</button>';
 
   app.innerHTML = html;
 
@@ -866,6 +1167,14 @@ function renderModal() {
     renderRecipeModal();
   } else if (state.modal === 'pantry') {
     renderPantryModal();
+  } else if (state.modal === 'household') {
+    renderHouseholdModal();
+  } else if (state.modal === 'pantryItem') {
+    renderPantryItemModal();
+  } else if (state.modal === 'photoScan') {
+    renderPhotoScanModal();
+  } else if (state.modal === 'ideas') {
+    renderIdeasModal();
   } else if (state.modal === 'addGroceryItem') {
     renderAddItemModal();
   } else if (state.modal === 'freeText') {
@@ -942,8 +1251,9 @@ function renderPantryModal() {
   html += '<div class="modal-overlay" onclick="closeModal(event)">';
   html += '<div class="modal" onclick="event.stopPropagation()">';
   html += '<button class="modal-close" onclick="closeModal()">✕</button>';
-  html += '<div class="modal-title">🧂 Pantry On Hand</div>';
-  html += '<p style="font-size:13px; color:var(--muted); margin-bottom:16px;">Items here are excluded from the generated grocery list.</p>';
+  html += '<div class="modal-title">⚙️ Settings</div>';
+  html += '<label style="display:block; font-size:13px; color:var(--muted); font-weight:500; margin-bottom:4px;">Staples always on hand</label>';
+  html += '<p style="font-size:13px; color:var(--muted); margin-bottom:16px;">Things you never track, like salt and oil. They never go on the grocery list. Everything else lives in the Pantry tab.</p>';
 
   for (var i = 0; i < state.pantryExclusions.length; i++) {
     html += '<div class="pantry-item">';
@@ -969,6 +1279,46 @@ function renderPantryModal() {
   html += '<input id="usda-key-input" placeholder="DEMO_KEY" value="' + esc(currentKey) + '" style="flex:1;" onkeydown="if(event.key===\'Enter\')saveUsdaKey()">';
   html += '<button class="btn-primary" style="flex:0 0 auto; padding:10px 16px;" onclick="saveUsdaKey()">Save</button>';
   html += '</div></div>';
+
+  html += '</div></div>';
+  app.innerHTML = html;
+}
+
+
+function renderHouseholdModal() {
+  var html = '';
+  html += '<div class="modal-overlay" onclick="closeModal(event)">';
+  html += '<div class="modal" onclick="event.stopPropagation()">';
+  html += '<button class="modal-close" onclick="closeModal()">✕</button>';
+  html += '<div class="modal-title">👥 Household</div>';
+  html += '<p class="fine-print" style="margin-top:0;">Add everyone you cook for and tick what each person avoids. Recipes and planned meals get flagged automatically. The check reads ingredient names only, so it is a helper, not a guarantee. Always read labels for allergies.</p>';
+
+  for (var i = 0; i < state.household.length; i++) {
+    var m = state.household[i];
+    html += '<div class="member-card">';
+    html += '<div class="member-head"><input value="' + esc(m.name || '') + '" placeholder="Name" onchange="renameMember(\'' + esc(m.id) + '\', this.value)">';
+    html += '<button onclick="removeMember(\'' + esc(m.id) + '\')" title="Remove">✕</button></div>';
+    html += '<div class="filter-pills" style="margin-bottom:0;">';
+    for (var k = 0; k < RESTRICTION_ORDER.length; k++) {
+      var key = RESTRICTION_ORDER[k];
+      var on = (m.avoid || []).indexOf(key) !== -1;
+      html += '<button class="pill' + (on ? ' active' : '') + '" onclick="toggleAvoid(\'' + esc(m.id) + '\',\'' + key + '\')">' + RESTRICTIONS[key].label + '</button>';
+    }
+    html += '</div></div>';
+  }
+  html += '<button class="btn-primary" style="width:100%; padding:11px;" onclick="addMember()">+ Add person</button>';
+
+  html += '<div class="form-group" style="margin-top:20px; border-top:1px solid var(--line); padding-top:16px;">';
+  html += '<label>Sharing</label>';
+  html += '<p class="fine-print" style="margin-top:0;">' + esc(syncExplainer()) + '</p>';
+  html += '</div>';
+
+  html += '<div class="form-group" style="margin-top:8px; border-top:1px solid var(--line); padding-top:16px;">';
+  html += '<label>Backup &amp; move between devices</label>';
+  html += '<div class="data-row">' + (window.claude ? '' : '<button onclick="exportData()">⬇ Download JSON</button>') + '<button onclick="copyBackup()">⧉ Copy JSON</button><label>⬆ Import file<input type="file" accept="application/json" style="display:none" onchange="importData(this)"></label></div>';
+  html += '<textarea id="paste-backup" placeholder="…or paste backup JSON here" style="width:100%; height:70px; margin-top:8px; padding:8px 10px; border:1px solid var(--line); border-radius:8px; font-size:12px; font-family:inherit; background:var(--card);"></textarea>';
+  html += '<button class="btn-secondary" style="margin-top:6px; padding:7px 12px; font-size:12px;" onclick="importPasted()">Import pasted JSON</button>';
+  html += '</div>';
 
   html += '</div></div>';
   app.innerHTML = html;
@@ -1108,7 +1458,7 @@ window.editRecipe = function(id) {
 };
 
 window.deleteRecipe = function(id) {
-  if (!confirm('Delete this recipe?')) return;
+  if (!confirmTap('del-' + id, 'Tap ✕ again to delete this recipe')) return;
   state.recipes = state.recipes.filter(function(r) { return r.id !== id; });
   // Also remove from meal plan
   for (var key in state.mealPlan) {
@@ -1200,6 +1550,119 @@ window.saveRecipe = function() {
   render();
 };
 
+// Two-tap confirm (confirm() is blocked inside Claude)
+var pendingConfirm = { key: null, at: 0 };
+function confirmTap(key, msg) {
+  var now = Date.now();
+  if (pendingConfirm.key === key && now - pendingConfirm.at < 4000) {
+    pendingConfirm.key = null;
+    return true;
+  }
+  pendingConfirm = { key: key, at: now };
+  showToast(msg);
+  return false;
+}
+
+window.openHousehold = function() { state.modal = 'household'; render(); };
+window.toggleSafeOnly = function() { state.safeOnly = !state.safeOnly; render(); };
+window.toggleCanMake = function() { state.canMakeSort = !state.canMakeSort; render(); };
+window.addMember = function() {
+  state.household.push({ id: uid(), name: '', avoid: [] });
+  saveState(); render();
+  setTimeout(function(){ var els = document.querySelectorAll('.member-head input'); if (els.length) els[els.length-1].focus(); }, 50);
+};
+window.removeMember = function(id) {
+  state.household = state.household.filter(function(m){ return m.id !== id; });
+  saveState(); render();
+};
+window.renameMember = function(id, v) {
+  for (var i = 0; i < state.household.length; i++) if (state.household[i].id === id) state.household[i].name = v.trim();
+  saveState();
+};
+window.toggleAvoid = function(id, key) {
+  for (var i = 0; i < state.household.length; i++) {
+    var m = state.household[i];
+    if (m.id === id) {
+      m.avoid = (m.avoid || []).slice();
+      var ix = m.avoid.indexOf(key);
+      if (ix === -1) m.avoid.push(key); else m.avoid.splice(ix, 1);
+    }
+  }
+  saveState(); render();
+};
+
+function copyText(text, okMsg) {
+  function fallback() {
+    var ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); showToast(okMsg); } catch(e) { showToast('Copy not available here'); }
+    document.body.removeChild(ta);
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(function(){ showToast(okMsg); }, fallback);
+  } else { fallback(); }
+}
+
+window.copyGroceries = function() {
+  var items = generateGroceryList().filter(function(i){ return !i.checked; });
+  var lines = [];
+  for (var ci = 0; ci < AISLE_ORDER.length; ci++) {
+    var aisle = AISLE_ORDER[ci];
+    var group = items.filter(function(i){ return (i.category || 'other') === aisle; });
+    if (!group.length) continue;
+    lines.push(AISLE_LABELS[aisle]);
+    for (var g = 0; g < group.length; g++) {
+      var it = group[g];
+      lines.push('- ' + it.name + (it.quantity ? ' (' + fmtQty(it.quantity) + (it.unit ? ' ' + it.unit : '') + ')' : ''));
+    }
+    lines.push('');
+  }
+  var text = lines.join('\n').trim();
+  if (!text) { showToast('Nothing to copy'); return; }
+  copyText(text, 'List copied');
+};
+
+function backupObject() {
+  return { app: 'household-meals', version: 3, data: {
+    recipes: state.recipes, mealPlan: state.mealPlan, groceryItems: state.groceryItems,
+    groceryChecked: state.groceryChecked, pantryExclusions: state.pantryExclusions,
+    household: state.household, pantry: state.pantry } };
+}
+function applyBackup(d) {
+  d = d.data || d;
+  state.recipes = d.recipes || [];
+  state.mealPlan = d.mealPlan || {};
+  state.groceryItems = d.groceryItems || [];
+  state.groceryChecked = d.groceryChecked || {};
+  state.pantryExclusions = d.pantryExclusions || DEFAULT_PANTRY.slice();
+  state.household = d.household || [];
+  state.pantry = d.pantry || state.pantry;
+  saveState(); showToast('Imported'); render();
+}
+window.copyBackup = function() { copyText(JSON.stringify(backupObject()), 'Backup copied'); };
+window.importPasted = function() {
+  var el = document.getElementById('paste-backup');
+  try { applyBackup(JSON.parse(el.value)); } catch(e) { showToast('Not a valid backup'); }
+};
+window.exportData = function() {
+  try {
+    var blob = new Blob([JSON.stringify(backupObject(), null, 2)], { type: 'application/json' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'household-meals-' + todayISO() + '.json';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    showToast('Exported');
+  } catch(e) { showToast('Download blocked here, use Copy JSON'); }
+};
+window.importData = function(input) {
+  var f = input.files && input.files[0];
+  if (!f) return;
+  var reader = new FileReader();
+  reader.onload = function() {
+    try { applyBackup(JSON.parse(reader.result)); } catch(e) { showToast('Not a valid backup file'); }
+  };
+  reader.readAsText(f);
+};
+
 window.openPantry = function() {
   state.modal = 'pantry';
   render();
@@ -1264,11 +1727,17 @@ window.saveManualItem = function() {
 };
 
 window.toggleCheck = function(id) {
+  var found = false;
   for (var i = 0; i < state.groceryItems.length; i++) {
     if (state.groceryItems[i].id === id) {
       state.groceryItems[i].checked = !state.groceryItems[i].checked;
+      found = true;
       break;
     }
+  }
+  if (!found) {
+    if (state.groceryChecked[id]) delete state.groceryChecked[id];
+    else state.groceryChecked[id] = true;
   }
   saveState();
   render();
@@ -1282,13 +1751,15 @@ window.removeItem = function(id) {
 
 window.clearChecked = function() {
   state.groceryItems = state.groceryItems.filter(function(i) { return !i.checked; });
+  state.groceryChecked = {};
   saveState();
   render();
 };
 
 window.resetList = function() {
-  if (!confirm('Reset the grocery list? This will regenerate from your meal plan and remove all manual items.')) return;
+  if (!confirmTap('reset', 'Tap Reset again to remove all manual items')) return;
   state.groceryItems = [];
+  state.groceryChecked = {};
   saveState();
   render();
 };
@@ -1315,6 +1786,11 @@ window.saveFreeText = function() {
 
 window.closeModal = function(e) {
   if (e && e.target !== e.currentTarget) return;
+  if (state.scan && state.scan.ctl) state.scan.ctl.abort();
+  state.scan = null;
+  state.pantryDraft = null;
+  state.pantryBusy = null;
+  state.ideas = null;
   state.modal = null;
   state.editingRecipeId = null;
   state.recipeTags = [];
@@ -1323,87 +1799,1260 @@ window.closeModal = function(e) {
 };
 
 // ══════════════════════════════════════════════════════════════
-// INIT
+// PANTRY INVENTORY: matching, have vs need, expiry
 // ══════════════════════════════════════════════════════════════
 
-loadState();
-getWeekStart();
-render();
+var LOCATIONS = [
+  { id:'pantry',  label:'Pantry',  icon:'🥫' },
+  { id:'fridge',  label:'Fridge',  icon:'🥛' },
+  { id:'freezer', label:'Freezer', icon:'❄️' }
+];
+var LOCATION_LABEL = { pantry:'Pantry', fridge:'Fridge', freezer:'Freezer' };
+var TAG_SUGGESTIONS = ['breakfast','snack','baking','leftovers','opened','kids','lunches','use first'];
 
-// Add a few demo recipes on first load
-if (state.recipes.length === 0 && !localStorage.getItem('household-meals-demo-loaded')) {
-  var demoRecipes = [
-    {
-      id: uid(),
-      title: 'Simple Pasta Pesto',
-      servings: 4,
-      prepTime: 5,
-      cookTime: 15,
-      sourceUrl: null,
-      instructions: 'Cook pasta. Blend basil, garlic, pine nuts, parmesan, and olive oil. Toss together.',
-      dietaryTags: ['vegetarian'],
-      ingredients: [
-        { name: 'pasta', quantity: 1, unit: 'lb', category: 'pantry_dry' },
-        { name: 'fresh basil', quantity: 2, unit: 'cups', category: 'produce' },
-        { name: 'garlic', quantity: 2, unit: 'cloves', category: 'produce' },
-        { name: 'pine nuts', quantity: 0.25, unit: 'cup', category: 'pantry_dry' },
-        { name: 'parmesan cheese', quantity: 0.5, unit: 'cup', category: 'dairy_eggs' },
-        { name: 'olive oil', quantity: 0.33, unit: 'cup', category: 'spices_condiments' },
-        { name: 'salt', quantity: 1, unit: 'tsp', category: 'spices_condiments' }
-      ],
-      createdAt: Date.now(),
-      updatedAt: Date.now()
-    },
-    {
-      id: uid(),
-      title: 'Greek Salad',
-      servings: 6,
-      prepTime: 15,
-      cookTime: 0,
-      sourceUrl: null,
-      instructions: 'Chop all vegetables. Toss with olive oil, lemon juice, salt, and pepper.',
-      dietaryTags: ['vegetarian','vegan','gluten-free','dairy-free'],
-      ingredients: [
-        { name: 'cucumber', quantity: 2, unit: '', category: 'produce' },
-        { name: 'tomato', quantity: 4, unit: '', category: 'produce' },
-        { name: 'red onion', quantity: 0.5, unit: '', category: 'produce' },
-        { name: 'bell pepper', quantity: 1, unit: '', category: 'produce' },
-        { name: 'olive oil', quantity: 0.25, unit: 'cup', category: 'spices_condiments' },
-        { name: 'lemon', quantity: 1, unit: '', category: 'produce' },
-        { name: 'salt', quantity: 1, unit: 'tsp', category: 'spices_condiments' },
-        { name: 'black pepper', quantity: 0.5, unit: 'tsp', category: 'spices_condiments' }
-      ],
-      createdAt: Date.now(),
-      updatedAt: Date.now()
-    },
-    {
-      id: uid(),
-      title: 'Chicken Stir-Fry',
-      servings: 4,
-      prepTime: 15,
-      cookTime: 10,
-      sourceUrl: null,
-      instructions: 'Slice chicken and vegetables. Heat oil in wok. Cook chicken, then vegetables. Add soy sauce and toss.',
-      dietaryTags: ['dairy-free'],
-      ingredients: [
-        { name: 'chicken breast', quantity: 1.5, unit: 'lb', category: 'meat_seafood' },
-        { name: 'broccoli', quantity: 1, unit: 'head', category: 'produce' },
-        { name: 'bell pepper', quantity: 2, unit: '', category: 'produce' },
-        { name: 'onion', quantity: 1, unit: '', category: 'produce' },
-        { name: 'garlic', quantity: 3, unit: 'cloves', category: 'produce' },
-        { name: 'soy sauce', quantity: 3, unit: 'tbsp', category: 'pantry_dry' },
-        { name: 'sesame oil', quantity: 1, unit: 'tbsp', category: 'spices_condiments' },
-        { name: 'rice', quantity: 2, unit: 'cups', category: 'pantry_dry' }
-      ],
-      createdAt: Date.now(),
-      updatedAt: Date.now()
+var COUNT_UNITS = ['', 'each', 'ea', 'whole', 'piece', 'pieces', 'pc', 'pcs', 'item', 'items', 'count', 'ct'];
+var SMALL_UNITS = ['tsp', 'teaspoon', 'teaspoons', 'tbsp', 'tablespoon', 'tablespoons', 'pinch', 'dash', 'clove', 'cloves', 'sprig', 'sprigs'];
+var MASS_VOL_UNITS = ['g','gram','grams','gr','kg','kilogram','kilograms','oz','ounce','ounces','lb','lbs','pound','pounds',
+  'tsp','teaspoon','teaspoons','tbsp','tablespoon','tablespoons','cup','cups','ml','milliliter','milliliters','l','liter','liters',
+  'litre','litres','pint','pints','quart','quarts','qt','fl oz','fluid ounce','fluid ounces'];
+var NAME_STOP = ['fresh','chopped','diced','minced','sliced','large','small','medium','of','and','the','a','an','frozen',
+  'canned','organic','raw','boneless','skinless','dried','pack','package','bag','box','can','jar','bottle','store','brand'];
+
+function singular(w) {
+  if (w.length > 4 && /(oes|ches|shes|sses|xes)$/.test(w)) return w.slice(0, -2);
+  if (w.length > 4 && /ies$/.test(w)) return w.slice(0, -3) + 'y';
+  if (w.length > 3 && /s$/.test(w) && !/ss$/.test(w)) return w.slice(0, -1);
+  return w;
+}
+
+function nameTokens(name) {
+  return String(name || '').toLowerCase().replace(/[^a-z\s]/g, ' ').split(/\s+/)
+    .filter(function(w) { return w && NAME_STOP.indexOf(w) === -1; })
+    .map(singular);
+}
+
+function activePantry() {
+  return state.pantry.filter(function(p) { return p.quantity !== 0; });
+}
+
+function pantryMatches(name) {
+  var a = nameTokens(name);
+  if (!a.length) return [];
+  return activePantry().filter(function(p) {
+    var b = nameTokens(p.name);
+    if (!b.length) return false;
+    var aInB = a.every(function(w) { return b.indexOf(w) !== -1; });
+    var bInA = b.every(function(w) { return a.indexOf(w) !== -1; });
+    return aInB || bInA;
+  });
+}
+
+function normUnit(u) { return String(u || '').toLowerCase().trim().replace(/\.$/, ''); }
+
+// Put a quantity in a comparable base: grams for weights and volumes, a count, or a named container.
+function toBase(qty, unit) {
+  var u = normUnit(unit);
+  if (COUNT_UNITS.indexOf(u) !== -1) return { kind:'count', v: qty, f: 1 };
+  if (MASS_VOL_UNITS.indexOf(u) !== -1 && UNIT_GRAMS[u]) return { kind:'mass', v: qty * UNIT_GRAMS[u], f: UNIT_GRAMS[u] };
+  return { kind:'unit:' + singular(u), v: qty, f: 1 };
+}
+
+function qtyLabel(p) {
+  if (p.quantity == null || p.quantity === '') return 'some';
+  return fmtQty(p.quantity) + (p.unit ? ' ' + p.unit : '');
+}
+
+// How much of an ingredient the pantry holds, in the ingredient's own unit where that can be worked out.
+function pantryHave(name, needQty, needUnit) {
+  var matches = pantryMatches(name);
+  if (!matches.length) return { matches: [] };
+  var label = matches.map(qtyLabel).join(' + ');
+  var nb = toBase(needQty || 0, needUnit);
+  var sum = 0, unknown = false;
+  matches.forEach(function(m) {
+    if (m.quantity == null || m.quantity === '') { unknown = true; return; }
+    var mb = toBase(Number(m.quantity) || 0, m.unit);
+    if (mb.kind === nb.kind) sum += mb.v; else unknown = true;
+  });
+  var small = SMALL_UNITS.indexOf(normUnit(needUnit)) !== -1;
+  if (!needQty || small) return { matches: matches, have: null, enough: true, label: label };
+  if (sum > 0) {
+    var have = Math.round(sum / nb.f * 100) / 100;
+    return { matches: matches, have: have, enough: sum >= nb.v * 0.999, label: label };
+  }
+  return { matches: matches, have: null, enough: false, label: label, unknown: unknown };
+}
+
+function daysUntil(iso) {
+  if (!iso) return null;
+  var d = new Date(iso + 'T00:00:00');
+  if (isNaN(d)) return null;
+  var t = new Date(todayISO() + 'T00:00:00');
+  return Math.round((d - t) / 86400000);
+}
+
+function expiryClass(iso) {
+  var n = daysUntil(iso);
+  if (n == null) return '';
+  if (n < 0) return 'expired';
+  if (n <= 3) return 'soon';
+  if (n <= 14) return 'near';
+  return '';
+}
+
+function fmtDate(iso) {
+  if (!iso) return '';
+  var d = new Date(iso + 'T00:00:00');
+  if (isNaN(d)) return iso;
+  var months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  var s = months[d.getMonth()] + ' ' + d.getDate();
+  if (d.getFullYear() !== new Date().getFullYear()) s += ', ' + d.getFullYear();
+  return s;
+}
+
+function expiryText(iso) {
+  var n = daysUntil(iso);
+  if (n == null) return '';
+  if (n < 0) return 'Expired ' + fmtDate(iso);
+  if (n === 0) return 'Best by today';
+  if (n === 1) return 'Best by tomorrow';
+  if (n <= 14) return 'Best by ' + fmtDate(iso) + ' (' + n + 'd)';
+  return 'Best by ' + fmtDate(iso);
+}
+
+function fmtQty(n) {
+  var x = Math.round(Number(n) * 100) / 100;
+  return isNaN(x) ? '' : String(x);
+}
+
+function guessLocation(cat) {
+  if (cat === 'frozen') return 'freezer';
+  if (cat === 'dairy_eggs' || cat === 'meat_seafood' || cat === 'deli') return 'fridge';
+  return 'pantry';
+}
+
+function recipeCoverage(r) {
+  var out = { have: 0, total: 0, missing: [], expiring: [], score: 0 };
+  if (!r.ingredients || !r.ingredients.length) return out;
+  r.ingredients.forEach(function(ing) {
+    out.total++;
+    if (isExcluded(ing.name)) { out.have++; return; }
+    var h = pantryHave(ing.name, parseFloat(ing.quantity) || 0, ing.unit || '');
+    if (h.matches.length) {
+      out.have++;
+      h.matches.forEach(function(m) {
+        var n = daysUntil(m.bestBy);
+        if (n != null && n <= 7 && out.expiring.indexOf(m.name) === -1) out.expiring.push(m.name);
+      });
+    } else {
+      out.missing.push(ing.name);
     }
-  ];
-  state.recipes = demoRecipes;
+  });
+  out.score = out.have / out.total + 0.15 * out.expiring.length;
+  return out;
+}
+
+function findPantryItem(id) {
+  for (var i = 0; i < state.pantry.length; i++) if (state.pantry[i].id === id) return state.pantry[i];
+  return null;
+}
+
+// Merge a scanned or bought item into the pantry. mode 'set' replaces the count (shelf photo), 'add' adds to it.
+function upsertPantry(item, mode) {
+  var now = Date.now();
+  var key = normalizeName(item.name);
+  var existing = null;
+  for (var i = 0; i < state.pantry.length; i++) {
+    var p = state.pantry[i];
+    if (item.barcode && p.barcode && p.barcode === item.barcode) { existing = p; break; }
+    if (normalizeName(p.name) === key && (p.location || 'pantry') === (item.location || 'pantry') && normUnit(p.unit) === normUnit(item.unit)) { existing = p; break; }
+  }
+  if (existing) {
+    var copy = Object.assign({}, existing);
+    if (item.quantity != null && item.quantity !== '') {
+      copy.quantity = mode === 'add' && existing.quantity != null ? Number(existing.quantity) + Number(item.quantity) : Number(item.quantity);
+    }
+    ['brand','size','barcode','category'].forEach(function(f) { if (item[f] && !copy[f]) copy[f] = item[f]; });
+    if (item.bestBy && (!copy.bestBy || item.bestBy < copy.bestBy)) copy.bestBy = item.bestBy;
+    if (item.nutrition && !copy.nutrition) copy.nutrition = item.nutrition;
+    if (item.tags && item.tags.length) copy.tags = uniq((copy.tags || []).concat(item.tags));
+    copy.updatedAt = now;
+    state.pantry = state.pantry.map(function(p) { return p.id === existing.id ? copy : p; });
+    return copy;
+  }
+  var fresh = {
+    id: uid(), name: item.name, brand: item.brand || '', size: item.size || '',
+    quantity: item.quantity == null || item.quantity === '' ? null : Number(item.quantity),
+    unit: item.unit || '', location: item.location || 'pantry',
+    category: item.category || categorizeIngredient(item.name),
+    tags: item.tags || [], bestBy: item.bestBy || '', barcode: item.barcode || '',
+    nutrition: item.nutrition || null, notes: item.notes || '', addedAt: now, updatedAt: now
+  };
+  state.pantry = state.pantry.concat([fresh]);
+  return fresh;
+}
+
+function uniq(arr) {
+  var out = [];
+  arr.forEach(function(x) { x = String(x).trim().toLowerCase(); if (x && out.indexOf(x) === -1) out.push(x); });
+  return out;
+}
+
+// Take a cooked recipe's ingredients out of the pantry, loosely.
+window.markCooked = function(key) {
+  var meal = state.mealPlan[key];
+  if (!meal || !meal.recipeId) return;
+  var recipe = findRecipe(meal.recipeId);
+  if (!recipe) return;
+  var scale = (meal.servings && recipe.servings) ? meal.servings / recipe.servings : 1;
+  var used = 0, unsure = [];
+  (recipe.ingredients || []).forEach(function(ing) {
+    if (isExcluded(ing.name)) return;
+    var need = (parseFloat(ing.quantity) || 0) * scale;
+    var matches = pantryMatches(ing.name).slice().sort(function(a, b) { return (a.bestBy || '9999') < (b.bestBy || '9999') ? -1 : 1; });
+    if (!matches.length) return;
+    var nb = toBase(need, ing.unit);
+    var left = nb.v;
+    var small = SMALL_UNITS.indexOf(normUnit(ing.unit)) !== -1;
+    if (small || !need) return; // spoonfuls and unmeasured bits do not move the count
+    var touched = false;
+    matches.forEach(function(m) {
+      if (left <= 0 || m.quantity == null) return;
+      var mb = toBase(Number(m.quantity) || 0, m.unit);
+      if (mb.kind !== nb.kind) return;
+      var take = Math.min(mb.v, left);
+      left -= take;
+      var remaining = Math.round((mb.v - take) / mb.f * 100) / 100;
+      state.pantry = state.pantry.map(function(p) {
+        return p.id === m.id ? Object.assign({}, p, { quantity: remaining, updatedAt: Date.now() }) : p;
+      });
+      touched = true;
+    });
+    if (touched) used++; else unsure.push(ing.name);
+  });
+  state.pantry = state.pantry.filter(function(p) { return p.quantity !== 0; });
+  state.mealPlan[key] = Object.assign({}, meal, { cooked: true });
   saveState();
-  localStorage.setItem('household-meals-demo-loaded', '1');
+  render();
+  showToast('Updated ' + used + ' pantry item' + (used === 1 ? '' : 's') + (unsure.length ? '. Check: ' + unsure.slice(0, 3).join(', ') : ''));
+};
+
+// Bought it: move ticked grocery lines into the pantry.
+window.checkedToPantry = function() {
+  var items = generateGroceryList().filter(function(i) { return i.checked; });
+  if (!items.length) return;
+  items.forEach(function(i) {
+    upsertPantry({
+      name: i.name, quantity: i.quantity || 1, unit: i.quantity ? (i.unit || '') : '',
+      category: i.category, location: guessLocation(i.category)
+    }, 'add');
+  });
+  state.groceryItems = state.groceryItems.filter(function(i) { return !i.checked; });
+  state.groceryChecked = {};
+  saveState();
+  render();
+  showToast('Added ' + items.length + ' to the pantry. Add best-by dates when you put them away.');
+};
+
+// ══════════════════════════════════════════════════════════════
+// SHARED HOUSEHOLD STORAGE (Claude artifact db) + CLAUDE VISION
+// Works without either: outside Claude the app stays on this device.
+// ══════════════════════════════════════════════════════════════
+
+var SYNC_COLLS = ['pantry', 'recipes', 'members', 'grocery', 'meals'];
+var SAFE_ID = /^[A-Za-z0-9_\-.~:@+]{1,180}$/;
+var bootTime = Date.now();
+var sync = { db: null, status: 'local', ready: false, synced: {}, remote: {}, live: {}, chains: {}, info: undefined, dirty: false, timer: null, readonly: false };
+var ai = { sample: null, images: false, maxImages: 1 };
+
+function syncLabel() {
+  return {
+    local: 'On this device',
+    connecting: 'Connecting…',
+    waiting: 'Shared data not reachable yet',
+    live: 'Shared with household',
+    readonly: 'View only',
+    error: 'Not syncing'
+  }[sync.status] || '';
+}
+
+function syncExplainer() {
+  if (sync.status === 'live' || sync.status === 'readonly') {
+    return 'Recipes, the meal plan, the pantry and the grocery list are shared live with everyone this app is shared with in Claude. ' +
+      'To let someone in the household change things, open Share and invite them as an Editor or Contributor. Viewers can look but not edit.' +
+      (sync.status === 'readonly' ? ' You can view but not edit right now.' : '');
+  }
+  return 'Right now everything lives in this browser only. Open this app in Claude to share the pantry, recipes and meal plan with the household.';
+}
+
+function collItems(c) {
+  if (c === 'pantry') return state.pantry;
+  if (c === 'recipes') return state.recipes;
+  if (c === 'members') return state.household;
+  if (c === 'grocery') return state.groceryItems;
+  if (c === 'meals') return Object.keys(state.mealPlan).map(function(k) { return Object.assign({}, state.mealPlan[k], { id: k }); });
+  return [];
+}
+
+function setColl(c, list) {
+  list.sort(function(a, b) { return a.id < b.id ? -1 : a.id > b.id ? 1 : 0; });
+  if (c === 'pantry') state.pantry = list;
+  else if (c === 'recipes') state.recipes = list;
+  else if (c === 'members') state.household = list;
+  else if (c === 'grocery') state.groceryItems = list;
+  else if (c === 'meals') {
+    var mp = {};
+    list.forEach(function(m) { var k = m.id; var v = Object.assign({}, m); delete v.id; mp[k] = v; });
+    state.mealPlan = mp;
+  }
+}
+
+function settingsObj() {
+  return { pantryExclusions: state.pantryExclusions, groceryChecked: state.groceryChecked };
+}
+
+function clean(o) { return JSON.parse(JSON.stringify(o)); }
+
+function queueWrite(path, data) {
+  var ref = sync.db.doc(path);
+  sync.chains[path] = (sync.chains[path] || Promise.resolve()).then(function() {
+    return data === null ? ref.delete() : ref.set(data);
+  }).catch(function(e) {
+    var code = e && e.code;
+    if (code === 'invalid_argument') { sync.readonly = true; sync.status = 'readonly'; showToast('You can view but not edit the shared data'); }
+    else if (code === 'quota_exceeded') { showToast('Shared storage is full. Delete some old items.'); }
+    else if (code === 'unavailable') { return new Promise(function(r) { setTimeout(r, 800 + Math.random() * 800); }).then(function() { return data === null ? ref.delete() : ref.set(data); }).catch(function() { sync.status = 'error'; }); }
+    else { sync.status = 'error'; }
+    scheduleRender();
+  });
+}
+
+// Write only what changed since the store last confirmed it.
+function syncPush() {
+  if (!sync.ready || !sync.db || sync.readonly) return;
+  SYNC_COLLS.forEach(function(c) {
+    var items = collItems(c);
+    var seen = {};
+    var prev = sync.synced[c] || (sync.synced[c] = {});
+    items.forEach(function(it) {
+      if (!it || !it.id) return;
+      if (!SAFE_ID.test(it.id)) {
+        if (c === 'meals') return;
+        it.id = uid(); // ids from old imports may not be usable as paths
+      }
+      var data = clean(it);
+      if (c === 'meals') delete data.id;
+      var json = JSON.stringify(data);
+      seen[it.id] = true;
+      if (prev[it.id] !== json) { prev[it.id] = json; queueWrite(c + '/' + it.id, data); }
+    });
+    Object.keys(prev).forEach(function(id) {
+      if (!seen[id]) { delete prev[id]; queueWrite(c + '/' + id, null); }
+    });
+  });
+  var sjson = JSON.stringify(clean(settingsObj()));
+  if (sync.synced.__settings !== sjson) { sync.synced.__settings = sjson; queueWrite('meta/settings', clean(settingsObj())); }
+}
+
+function applyRemote(c) {
+  var docs = sync.remote[c] || [];
+  var prev = {};
+  var list = docs.map(function(d) {
+    var data = Object.assign({}, d.data());
+    prev[d.id] = JSON.stringify(data);
+    data.id = d.id;
+    return data;
+  });
+  sync.synced[c] = prev;
+  setColl(c, list);
+}
+
+function applySettings(snap) {
+  if (!snap || !snap.exists) return;
+  var d = snap.data() || {};
+  sync.synced.__settings = JSON.stringify(d);
+  if (Array.isArray(d.pantryExclusions)) state.pantryExclusions = d.pantryExclusions.slice();
+  state.groceryChecked = Object.assign({}, d.groceryChecked || {});
+}
+
+function scheduleRender() {
+  var ae = document.activeElement;
+  var typing = ae && ae !== document.body && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName);
+  if (state.modal || state.recipeDetail || typing) { sync.dirty = true; return; }
+  sync.dirty = false;
   render();
 }
+
+document.addEventListener('focusout', function() {
+  setTimeout(function() { if (sync.dirty) scheduleRender(); }, 60);
+});
+
+function checkReady() {
+  if (sync.ready) return;
+  for (var i = 0; i < SYNC_COLLS.length; i++) if (!sync.live[SYNC_COLLS[i]]) return;
+  if (!sync.live.__settings || sync.info === undefined) return;
+  clearTimeout(sync.timer);
+
+  var remoteEmpty = SYNC_COLLS.every(function(c) { return !(sync.remote[c] || []).length; });
+  if (!sync.info && remoteEmpty) {
+    // First time this app meets shared storage: move this browser's data in.
+    SYNC_COLLS.forEach(function(c) { sync.synced[c] = {}; });
+    sync.synced.__settings = null;
+    sync.ready = true;
+    sync.status = sync.readonly ? 'readonly' : 'live';
+    syncPush();
+    queueWrite('meta/info', { migrated: true, at: Date.now() });
+  } else {
+    // Shared data wins, but keep anything made here since the page opened.
+    var keep = {};
+    SYNC_COLLS.forEach(function(c) {
+      var remoteIds = {};
+      (sync.remote[c] || []).forEach(function(d) { remoteIds[d.id] = true; });
+      keep[c] = collItems(c).filter(function(it) {
+        var t = it.updatedAt || it.addedAt || it.createdAt || 0;
+        return !remoteIds[it.id] && t >= bootTime;
+      });
+      applyRemote(c);
+      if (keep[c].length) setColl(c, collItems(c).concat(keep[c]));
+    });
+    applySettings(sync.settingsSnap);
+    if (!sync.info) queueWrite('meta/info', { migrated: true, at: Date.now() });
+    sync.ready = true;
+    sync.status = sync.readonly ? 'readonly' : 'live';
+    syncPush();
+    lsSaveOnly();
+  }
+  scheduleRender();
+}
+
+function lsSaveOnly() {
+  var r = sync.ready; sync.ready = false; saveState(); sync.ready = r;
+}
+
+function startSync(db) {
+  sync.db = db;
+  sync.status = 'connecting';
+  scheduleRender();
+  sync.timer = setTimeout(function() {
+    if (!sync.ready) { sync.status = 'waiting'; scheduleRender(); }
+  }, 10000);
+  function fail(e) {
+    clearTimeout(sync.timer);
+    sync.status = sync.ready ? 'error' : 'local';
+    scheduleRender();
+  }
+  SYNC_COLLS.forEach(function(c) {
+    db.collection(c).onSnapshot(function(snap) {
+      sync.remote[c] = snap.docs.filter(function(d) { return d.exists; });
+      if (!snap.metadata.fromCache) sync.live[c] = true;
+      if (sync.ready) {
+        if (snap.metadata.hasPendingWrites) return; // our own write echo; state already has it
+        applyRemote(c);
+        lsSaveOnly();
+        scheduleRender();
+      } else {
+        checkReady();
+      }
+    }, fail);
+  });
+  db.doc('meta/settings').onSnapshot(function(snap) {
+    sync.settingsSnap = snap;
+    if (!snap.metadata.fromCache) sync.live.__settings = true;
+    if (sync.ready) {
+      if (snap.metadata.hasPendingWrites) return;
+      applySettings(snap); lsSaveOnly(); scheduleRender();
+    } else checkReady();
+  }, fail);
+  db.doc('meta/info').get().then(function(snap) {
+    sync.info = snap.exists ? snap.data() : null;
+    checkReady();
+  }, fail);
+}
+
+function initCapabilities() {
+  if (!window.claude || typeof window.claude.use !== 'function') return;
+  sync.status = 'connecting';
+  window.claude.use('db').then(function(db) {
+    if (!db) { sync.status = 'local'; scheduleRender(); return; }
+    startSync(db);
+  }, function() { sync.status = 'local'; scheduleRender(); });
+  window.claude.use('sample').then(function(sm) {
+    if (!sm) return;
+    ai.sample = sm;
+    return sm.limits().then(function(l) {
+      ai.images = !!(l && l.images);
+      ai.maxImages = l && l.images ? l.images.maxCount : 0;
+    }, function() {});
+  }, function() {}).then(scheduleRender);
+}
+
+function aiErrorText(e) {
+  var code = e && e.code;
+  if (code === 'not_granted' || code === 'sampling_disabled' || code === 'not_declared' || code === 'capability_disabled') {
+    return 'Claude is not allowed to help in this view. You can still add items by hand.';
+  }
+  if (code === 'images_unavailable') return 'Photos cannot be sent to Claude from here. Add items by hand instead.';
+  if (code === 'rate_limited') return 'Claude is busy or a usage limit was reached. Try again in a little while.';
+  if (code === 'image_rejected') return 'That photo could not be read. Try another one (JPEG or PNG).';
+  if (code === 'invalid_json' || code === 'empty_completion') return 'The answer came back garbled. Try again, maybe with a closer photo.';
+  if (code === 'refused') return 'Claude would not read that photo. Try a different one.';
+  if (code === 'session_expired') return 'Sign in to Claude again, then retry.';
+  return 'Something went wrong. Try again.';
+}
+
+function aiHide(e) {
+  var code = e && e.code;
+  if (code === 'not_granted' || code === 'sampling_disabled' || code === 'not_declared' || code === 'capability_disabled' || code === 'capability_removed') ai.sample = null;
+  if (code === 'images_unavailable') ai.images = false;
+}
+
+// Re-encode a phone photo as a JPEG Claude can read (iPhone HEIC included, where the browser can decode it).
+function prepImage(file) {
+  if (!window.createImageBitmap) return Promise.resolve(file);
+  return createImageBitmap(file).then(function(bmp) {
+    var max = 2400, w = bmp.width, h = bmp.height, k = Math.min(1, max / Math.max(w, h));
+    var c = document.createElement('canvas');
+    c.width = Math.round(w * k); c.height = Math.round(h * k);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    return new Promise(function(res) { c.toBlob(function(b) { res(b || file); }, 'image/jpeg', 0.9); });
+  }).catch(function() { return file; });
+}
+
+// ── Barcodes: BarcodeDetector on Android Chrome, ZXing elsewhere (iPhone) ──
+var zxingPromise = null;
+function loadZXing() {
+  if (window.ZXing) return Promise.resolve(window.ZXing);
+  if (!zxingPromise) {
+    zxingPromise = new Promise(function(res, rej) {
+      var s = document.createElement('script');
+      s.src = 'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';
+      s.onload = function() { window.ZXing ? res(window.ZXing) : rej(new Error('zxing')); };
+      s.onerror = function() { zxingPromise = null; rej(new Error('zxing')); };
+      document.head.appendChild(s);
+    });
+  }
+  return zxingPromise;
+}
+
+function zxingDecode(blob) {
+  return loadZXing().then(function(Z) {
+    var url = URL.createObjectURL(blob);
+    var hints = new Map();
+    hints.set(Z.DecodeHintType.TRY_HARDER, true);
+    var reader = new Z.BrowserMultiFormatReader(hints);
+    return reader.decodeFromImageUrl(url).then(function(r) {
+      URL.revokeObjectURL(url); return r.getText();
+    }, function() { URL.revokeObjectURL(url); return null; });
+  }).catch(function() { return null; });
+}
+
+function decodeBarcode(blob) {
+  if ('BarcodeDetector' in window && window.createImageBitmap) {
+    var det;
+    try { det = new window.BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128'] }); } catch(e) { det = null; }
+    if (det) {
+      return createImageBitmap(blob).then(function(bmp) { return det.detect(bmp); })
+        .then(function(r) { return r && r.length ? r[0].rawValue : zxingDecode(blob); })
+        .catch(function() { return zxingDecode(blob); });
+    }
+  }
+  return zxingDecode(blob);
+}
+
+// ══════════════════════════════════════════════════════════════
+// PANTRY TAB
+// ══════════════════════════════════════════════════════════════
+
+function renderPantryTab() {
+  var items = state.pantry;
+  var needDate = items.filter(function(p) { return !p.bestBy; }).length;
+  var soon = items.filter(function(p) { var n = daysUntil(p.bestBy); return n != null && n <= 7; }).length;
+  var noNutri = items.filter(function(p) { return !p.nutrition; }).length;
+  var html = '';
+
+  html += '<div class="pantry-actions">';
+  if (ai.sample && ai.images) {
+    html += '<button onclick="openPhotoScan(\'shelf\')">📷<span>Shelf photo</span></button>';
+    html += '<button onclick="openPhotoScan(\'code\')">▦<span>Barcode or label</span></button>';
+  } else {
+    html += '<button onclick="openPhotoScan(\'code\')">▦<span>Scan barcode</span></button>';
+  }
+  html += '<button onclick="openNewPantryItem()">＋<span>Add by hand</span></button>';
+  html += '</div>';
+  if (!(ai.sample && ai.images)) {
+    html += '<p class="fine-print">Shelf photos are read by Claude, so they work when this app is opened in Claude.</p>';
+  }
+
+  if (!items.length) {
+    html += '<div class="empty"><strong>Nothing logged yet</strong>Take a photo of a pantry shelf, the fridge or the freezer and Claude will list what it sees. You check it before anything is saved.</div>';
+    return html;
+  }
+
+  var f = state.pantryFilter;
+  var pills = [['all', 'All ' + items.length]];
+  LOCATIONS.forEach(function(l) {
+    var n = items.filter(function(p) { return (p.location || 'pantry') === l.id; }).length;
+    if (n) pills.push([l.id, l.label + ' ' + n]);
+  });
+  if (soon) pills.push(['soon', 'Use soon ' + soon]);
+  if (needDate) pills.push(['nodate', 'Needs date ' + needDate]);
+  html += '<div class="filter-pills">';
+  pills.forEach(function(p) {
+    html += '<button class="pill' + (f === p[0] ? ' active' : '') + (p[0] === 'soon' ? ' pill-soon' : '') + '" onclick="setPantryFilter(\'' + p[0] + '\')">' + esc(p[1]) + '</button>';
+  });
+  html += '</div>';
+  html += '<input class="search-box" type="search" placeholder="🔍 Search pantry..." value="' + esc(state.pantrySearch) + '" oninput="setPantrySearch(this.value)">';
+  if (noNutri && (ai.sample || sync.status === 'local')) {
+    html += '<button class="link-btn" onclick="fillNutrition()">✨ Add nutrition for ' + noNutri + ' item' + (noNutri === 1 ? '' : 's') + '</button>';
+  }
+
+  var q = state.pantrySearch.toLowerCase().trim();
+  var shown = items.filter(function(p) {
+    if (f === 'soon') { var n = daysUntil(p.bestBy); if (n == null || n > 7) return false; }
+    else if (f === 'nodate') { if (p.bestBy) return false; }
+    else if (f !== 'all' && (p.location || 'pantry') !== f) return false;
+    if (q && (p.name + ' ' + (p.brand || '') + ' ' + (p.tags || []).join(' ')).toLowerCase().indexOf(q) === -1) return false;
+    return true;
+  });
+
+  LOCATIONS.forEach(function(l) {
+    var group = shown.filter(function(p) { return (p.location || 'pantry') === l.id; });
+    if (!group.length) return;
+    group.sort(function(a, b) {
+      var da = a.bestBy || '9999', dbb = b.bestBy || '9999';
+      if (f === 'soon' && da !== dbb) return da < dbb ? -1 : 1;
+      return a.name.localeCompare(b.name);
+    });
+    html += '<div class="loc-head">' + l.icon + ' ' + l.label + '<span class="aisle-count">' + group.length + '</span></div>';
+    group.forEach(function(p) {
+      var id = esc(p.id);
+      var cls = expiryClass(p.bestBy);
+      html += '<div class="p-item" onclick="openPantryItem(\'' + id + '\')">';
+      html += '<div class="p-main"><div class="p-name">' + esc(p.name) + (p.brand ? ' <span class="p-brand">' + esc(p.brand) + '</span>' : '') + '</div>';
+      html += '<div class="p-meta">';
+      if (p.bestBy) html += '<span class="p-date ' + cls + '">' + esc(expiryText(p.bestBy)) + '</span>';
+      else html += '<span class="p-date missing">Add best-by date</span>';
+      (p.tags || []).slice(0, 3).forEach(function(t) { html += '<span class="tag">' + esc(t) + '</span>'; });
+      if (!p.nutrition) html += '<span class="tag tag-dim">no nutrition</span>';
+      html += '</div></div>';
+      html += '<div class="p-qty" onclick="event.stopPropagation()">';
+      html += '<button aria-label="One less" onclick="bumpQty(\'' + id + '\',-1)">−</button>';
+      html += '<span>' + esc(qtyLabel(p)) + '</span>';
+      html += '<button aria-label="One more" onclick="bumpQty(\'' + id + '\',1)">+</button>';
+      html += '</div></div>';
+    });
+  });
+  if (!shown.length) html += '<div class="empty">Nothing matches.</div>';
+  return html;
+}
+
+window.setPantryFilter = function(f) { state.pantryFilter = f; render(); };
+window.setPantrySearch = function(v) {
+  state.pantrySearch = v;
+  render();
+  var el = document.querySelector('main .search-box');
+  if (el) { el.focus(); el.setSelectionRange(v.length, v.length); }
+};
+
+window.bumpQty = function(id, d) {
+  var p = findPantryItem(id);
+  if (!p) return;
+  var q = p.quantity == null ? (d > 0 ? 1 : 0) : Math.max(0, Math.round((Number(p.quantity) + d) * 100) / 100);
+  if (q === 0) {
+    if (!confirmTap('used-' + id, 'Tap − again to mark ' + p.name + ' used up')) return;
+    state.pantry = state.pantry.filter(function(x) { return x.id !== id; });
+    showToast(p.name + ' used up');
+  } else {
+    state.pantry = state.pantry.map(function(x) { return x.id === id ? Object.assign({}, x, { quantity: q, updatedAt: Date.now() }) : x; });
+  }
+  saveState();
+  render();
+};
+
+// ── Edit one item ──
+
+window.openPantryItem = function(id) {
+  var p = findPantryItem(id);
+  if (!p) return;
+  state.pantryDraft = clean(p);
+  state.pantryDraft._isNew = false;
+  state.modal = 'pantryItem';
+  render();
+};
+
+window.openNewPantryItem = function(prefill) {
+  var loc = state.pantryFilter && LOCATION_LABEL[state.pantryFilter] ? state.pantryFilter : 'pantry';
+  state.pantryDraft = Object.assign({ id: uid(), name: '', brand: '', size: '', quantity: 1, unit: '', location: loc,
+    category: 'other', tags: [], bestBy: '', barcode: '', nutrition: null, notes: '', _isNew: true }, prefill || {});
+  state.modal = 'pantryItem';
+  render();
+  setTimeout(function() { var el = document.getElementById('pi-name'); if (el && !el.value) el.focus(); }, 50);
+};
+
+function readPantryForm() {
+  var d = state.pantryDraft;
+  if (!d || !document.getElementById('pi-name')) return d;
+  function v(id) { var el = document.getElementById(id); return el ? el.value.trim() : ''; }
+  d.name = v('pi-name');
+  d.brand = v('pi-brand');
+  d.size = v('pi-size');
+  var q = v('pi-qty');
+  d.quantity = q === '' ? null : Number(q);
+  d.unit = v('pi-unit');
+  d.location = v('pi-loc') || 'pantry';
+  d.category = v('pi-cat') || 'other';
+  d.bestBy = v('pi-date');
+  d.tags = uniq(v('pi-tags').split(','));
+  d.barcode = v('pi-barcode').replace(/\s+/g, '');
+  d.notes = v('pi-notes');
+  return d;
+}
+
+function nutritionTable(n) {
+  if (!n) return '';
+  var rows = [['Calories', n.calories, ''], ['Protein', n.protein_g, 'g'], ['Fat', n.fat_g, 'g'], ['Carbs', n.carbs_g, 'g'],
+    ['Fiber', n.fiber_g, 'g'], ['Sugars', n.sugar_g, 'g'], ['Sodium', n.sodium_mg, 'mg']];
+  var src = { label: 'From the nutrition label', estimate: 'Typical values estimated by Claude, not from this package', usda: 'USDA FoodData Central, per 100 g', manual: 'Entered by hand' }[n.source] || '';
+  var html = '<table class="nutrition-table">';
+  html += '<tr><td class="nutrient-name">Per serving</td><td class="nutrient-value">' + esc(n.servingSize || '—') + '</td></tr>';
+  rows.forEach(function(r) {
+    if (r[1] == null || r[1] === '') return;
+    html += '<tr><td class="nutrient-name">' + r[0] + '</td><td class="nutrient-value">' + esc(fmtQty(r[1])) + (r[2] ? ' ' + r[2] : '') + '</td></tr>';
+  });
+  html += '</table><div class="nutrition-source">' + esc(src) + '</div>';
+  return html;
+}
+
+function renderPantryItemModal() {
+  var d = state.pantryDraft;
+  var html = '';
+  html += '<div class="modal-overlay" onclick="closeModal(event)">';
+  html += '<div class="modal" onclick="event.stopPropagation()">';
+  html += '<button class="modal-close" onclick="closeModal()">✕</button>';
+  html += '<div class="modal-title">' + (d._isNew ? 'Add to pantry' : 'Pantry item') + '</div>';
+
+  html += '<div class="form-group"><label for="pi-name">Item</label><input id="pi-name" value="' + esc(d.name) + '" placeholder="e.g., black beans"></div>';
+  html += '<div class="row2"><div class="form-group"><label for="pi-brand">Brand</label><input id="pi-brand" value="' + esc(d.brand || '') + '" placeholder="optional"></div>';
+  html += '<div class="form-group"><label for="pi-size">Package size</label><input id="pi-size" value="' + esc(d.size || '') + '" placeholder="e.g., 15 oz"></div></div>';
+  html += '<div class="row2"><div class="form-group"><label for="pi-qty">How many</label><input id="pi-qty" type="number" inputmode="decimal" min="0" step="any" value="' + (d.quantity == null ? '' : esc(String(d.quantity))) + '" placeholder="blank = some"></div>';
+  html += '<div class="form-group"><label for="pi-unit">Unit</label><input id="pi-unit" list="unit-list" value="' + esc(d.unit || '') + '" placeholder="can, bag, lb…"></div></div>';
+  html += '<datalist id="unit-list"><option value="can"><option value="jar"><option value="box"><option value="bag"><option value="bottle"><option value="carton"><option value="pack"><option value="lb"><option value="oz"><option value="g"></datalist>';
+  html += '<div class="row2"><div class="form-group"><label for="pi-loc">Where</label><select id="pi-loc">';
+  LOCATIONS.forEach(function(l) { html += '<option value="' + l.id + '"' + ((d.location || 'pantry') === l.id ? ' selected' : '') + '>' + l.label + '</option>'; });
+  html += '</select></div><div class="form-group"><label for="pi-cat">Category</label><select id="pi-cat">';
+  AISLE_ORDER.forEach(function(a) { html += '<option value="' + a + '"' + (d.category === a ? ' selected' : '') + '>' + AISLE_LABELS[a].replace(/^[^\s]+ /, '') + '</option>'; });
+  html += '</select></div></div>';
+
+  html += '<div class="form-group"><label for="pi-date">Best by / expires</label>';
+  html += '<div class="date-row"><input id="pi-date" type="date" value="' + esc(d.bestBy || '') + '">';
+  if (ai.sample && ai.images) html += '<label class="mini-btn">📷 Read date<input type="file" accept="image/*" capture="environment" hidden onchange="readDateFromPhoto(this)"></label>';
+  html += '</div>';
+  if (!d.bestBy) html += '<div class="fine-print" style="margin:4px 0 0;">Not set yet. Fill it in later, or photograph the date up close.</div>';
+  html += '</div>';
+
+  html += '<div class="form-group"><label for="pi-tags">Tags</label><input id="pi-tags" value="' + esc((d.tags || []).join(', ')) + '" placeholder="comma separated">';
+  html += '<div class="filter-pills" style="margin:6px 0 0;">';
+  TAG_SUGGESTIONS.forEach(function(t) { html += '<button class="pill" type="button" onclick="addTagToForm(\'' + t + '\')">+ ' + t + '</button>'; });
+  html += '</div></div>';
+
+  html += '<div class="form-group"><label for="pi-barcode">Barcode</label><input id="pi-barcode" inputmode="numeric" value="' + esc(d.barcode || '') + '" placeholder="optional">';
+  if (/^\d{8,14}$/.test(d.barcode || '')) html += '<a class="fine-print" href="https://world.openfoodfacts.org/product/' + esc(d.barcode) + '" target="_blank" rel="noopener">Look it up on Open Food Facts ↗</a>';
+  html += '</div>';
+
+  html += '<div class="nutri-box"><div class="nutri-head">Nutrition</div>';
+  if (d.nutrition) {
+    html += nutritionTable(d.nutrition);
+    html += '<button class="link-btn" onclick="clearDraftNutrition()">Remove</button>';
+  } else {
+    html += '<p class="fine-print" style="margin:0 0 8px;">' + (d._nutriMiss ? 'No typical values found for this one. ' : '') +
+      'A photo of the Nutrition Facts panel gives exact numbers for this product.</p>';
+  }
+  if (state.pantryBusy) html += '<div class="nutrition-loading">' + esc(state.pantryBusy) + '</div>';
+  html += '<div class="data-row">';
+  if (ai.sample && ai.images) html += '<label>📷 Nutrition label<input type="file" accept="image/*" capture="environment" hidden onchange="readLabelFromPhoto(this)"></label>';
+  if (!d.nutrition) html += '<button onclick="estimateDraftNutrition()">✨ Estimate typical values</button>';
+  html += '</div></div>';
+
+  html += '<div class="form-group" style="margin-top:12px;"><label for="pi-notes">Notes</label><input id="pi-notes" value="' + esc(d.notes || '') + '" placeholder="e.g., opened, top shelf"></div>';
+
+  html += '<div class="modal-actions">';
+  if (!d._isNew) html += '<button class="btn-secondary danger" onclick="deletePantryItem()">Used up</button>';
+  else html += '<button class="btn-secondary" onclick="closeModal()">Cancel</button>';
+  html += '<button class="btn-primary" onclick="savePantryItem()">Save</button>';
+  html += '</div>';
+  html += '</div></div>';
+  app.innerHTML = html;
+}
+
+window.addTagToForm = function(t) {
+  var el = document.getElementById('pi-tags');
+  if (!el) return;
+  var tags = uniq(el.value.split(',').concat([t]));
+  el.value = tags.join(', ');
+};
+
+window.clearDraftNutrition = function() { readPantryForm(); state.pantryDraft.nutrition = null; render(); };
+
+window.savePantryItem = function() {
+  var d = readPantryForm();
+  if (!d.name) { showToast('Give the item a name'); return; }
+  var item = clean(d);
+  delete item._isNew; delete item._nutriMiss;
+  item.updatedAt = Date.now();
+  if (d._isNew) {
+    item.addedAt = Date.now();
+    state.pantry = state.pantry.concat([item]);
+  } else {
+    state.pantry = state.pantry.map(function(p) { return p.id === item.id ? item : p; });
+  }
+  state.pantryDraft = null;
+  state.modal = null;
+  saveState();
+  render();
+  showToast(d._isNew ? 'Added to the pantry' : 'Saved');
+};
+
+window.deletePantryItem = function() {
+  var d = state.pantryDraft;
+  if (!confirmTap('del-p-' + d.id, 'Tap again to remove ' + (d.name || 'this item'))) return;
+  state.pantry = state.pantry.filter(function(p) { return p.id !== d.id; });
+  state.pantryDraft = null;
+  state.modal = null;
+  saveState();
+  render();
+};
+
+var DATE_RULES = 'If a date shows only month and year, use the last day of that month. Two-digit years are 20xx. ' +
+  'Read US dates as month/day/year unless the text makes the order clear. Today is ' + todayISO() + '.';
+
+window.readDateFromPhoto = function(input) {
+  var f = input.files && input.files[0];
+  if (!f || !ai.sample) return;
+  readPantryForm();
+  state.pantryBusy = 'Reading the date…';
+  render();
+  prepImage(f).then(function(img) {
+    return ai.sample.json('This photo shows the date printed on a food package (' + (state.pantryDraft.name || 'unknown item') + '). ' +
+      'Find the best-by, use-by, sell-by or expiration date. ' + DATE_RULES +
+      ' Reply with only JSON: {"bestBy":"YYYY-MM-DD or empty string if no date is legible","dateText":"the text exactly as printed"}', { images: [img] });
+  }).then(function(r) {
+    state.pantryBusy = null;
+    if (r && /^\d{4}-\d{2}-\d{2}$/.test(r.bestBy || '')) {
+      state.pantryDraft.bestBy = r.bestBy;
+      showToast('Read "' + (r.dateText || r.bestBy) + '"');
+    } else {
+      showToast('No date could be read. Try closer, with good light.');
+    }
+    render();
+  }, function(e) {
+    aiHide(e);
+    state.pantryBusy = null;
+    showToast(aiErrorText(e));
+    render();
+  });
+};
+
+var NUTRI_JSON = '{"servingSize":"as printed, e.g. 1/2 cup (130g)","calories":number,"fat_g":number,"carbs_g":number,"fiber_g":number,"sugar_g":number,"protein_g":number,"sodium_mg":number}';
+
+window.readLabelFromPhoto = function(input) {
+  var f = input.files && input.files[0];
+  if (!f || !ai.sample) return;
+  readPantryForm();
+  state.pantryBusy = 'Reading the label…';
+  render();
+  prepImage(f).then(function(img) {
+    return ai.sample.json('This photo shows the Nutrition Facts panel of a food package (' + (state.pantryDraft.name || 'unknown item') + '). ' +
+      'Copy the per-serving values exactly as printed. Use null for any value you cannot read. If there is no nutrition panel, reply {"nutrition":null}. ' +
+      'Reply with only JSON: {"nutrition":' + NUTRI_JSON + '}', { images: [img] });
+  }).then(function(r) {
+    state.pantryBusy = null;
+    if (r && r.nutrition && r.nutrition.calories != null) {
+      state.pantryDraft.nutrition = Object.assign({}, r.nutrition, { source: 'label', updatedAt: Date.now() });
+      showToast('Nutrition label read');
+    } else {
+      showToast('No nutrition panel found in that photo');
+    }
+    render();
+  }, function(e) {
+    aiHide(e);
+    state.pantryBusy = null;
+    showToast(aiErrorText(e));
+    render();
+  });
+};
+
+// Typical values: Claude where available, else USDA FoodData Central (works when the app runs outside Claude).
+function estimateNutritionFor(list) {
+  if (ai.sample) {
+    var lines = list.map(function(p) { return '- id ' + p.id + ': ' + p.name + (p.brand ? ' (' + p.brand + ')' : '') + (p.size ? ', ' + p.size : ''); }).join('\n');
+    return ai.sample.json('Give typical nutrition facts per standard US label serving for each grocery item below, ' +
+      'as you would find for the generic product in USDA FoodData Central. Use the brand only as a hint. ' +
+      'If an item is too vague or not a food, give null for it.\n\n' + lines + '\n\nReply with only JSON: {"items":[{"id":"the id given","nutrition":' + NUTRI_JSON + ' or null}]}',
+      { modelTier: 'quick' }).then(function(r) {
+      var out = {};
+      ((r && r.items) || []).forEach(function(x) {
+        if (x && x.id && x.nutrition && x.nutrition.calories != null) out[x.id] = Object.assign({}, x.nutrition, { source: 'estimate', updatedAt: Date.now() });
+      });
+      return out;
+    });
+  }
+  var out = {};
+  return Promise.all(list.map(function(p) {
+    return fetchNutritionForIngredient(p.name).then(function(e) {
+      if (!e) return;
+      function g(k) { return e.nutrients[k] ? Math.round(e.nutrients[k].value * 10) / 10 : null; }
+      out[p.id] = { servingSize: '100 g', calories: g('Energy'), protein_g: g('Protein'), fat_g: g('Total lipid (fat)'),
+        carbs_g: g('Carbohydrate, by difference'), fiber_g: g('Fiber, total dietary'), sugar_g: g('Total Sugars'),
+        sodium_mg: g('Sodium, Na'), source: 'usda', updatedAt: Date.now() };
+    });
+  })).then(function() { return out; });
+}
+
+window.estimateDraftNutrition = function() {
+  var d = readPantryForm();
+  if (!d.name) { showToast('Name the item first'); return; }
+  state.pantryBusy = 'Looking up typical values…';
+  render();
+  estimateNutritionFor([d]).then(function(map) {
+    state.pantryBusy = null;
+    if (map[d.id]) { state.pantryDraft.nutrition = map[d.id]; }
+    else { state.pantryDraft._nutriMiss = true; showToast('Not found. A label photo will work.'); }
+    render();
+  }, function(e) {
+    aiHide(e);
+    state.pantryBusy = null;
+    showToast(aiErrorText(e));
+    render();
+  });
+};
+
+window.fillNutrition = function() {
+  var todo = state.pantry.filter(function(p) { return !p.nutrition && !p.nutritionMissing; }).slice(0, 25);
+  if (!todo.length) { showToast('Items left need a label photo'); return; }
+  showToast('Looking up ' + todo.length + ' items…');
+  estimateNutritionFor(todo).then(function(map) {
+    var found = 0;
+    state.pantry = state.pantry.map(function(p) {
+      if (map[p.id]) { found++; return Object.assign({}, p, { nutrition: map[p.id], updatedAt: Date.now() }); }
+      if (todo.some(function(t) { return t.id === p.id; })) return Object.assign({}, p, { nutritionMissing: true });
+      return p;
+    });
+    saveState();
+    render();
+    var miss = todo.length - found;
+    showToast('Added ' + found + '.' + (miss ? ' ' + miss + ' need a label photo (open the item).' : ''));
+  }, function(e) { aiHide(e); showToast(aiErrorText(e)); });
+};
+
+// ══════════════════════════════════════════════════════════════
+// ADD FROM PHOTO: shelves, or one item's barcode / label
+// ══════════════════════════════════════════════════════════════
+
+window.openPhotoScan = function(mode) {
+  if (!mode) mode = (ai.sample && ai.images) ? 'shelf' : 'code';
+  var loc = state.pantryFilter && LOCATION_LABEL[state.pantryFilter] ? state.pantryFilter : 'pantry';
+  state.scan = { mode: mode, stage: 'pick', location: loc, items: [], error: '', note: '' };
+  state.activeTab = 'pantry';
+  state.modal = 'photoScan';
+  render();
+};
+
+function renderPhotoScanModal() {
+  var sc = state.scan;
+  var html = '';
+  html += '<div class="modal-overlay" onclick="closeModal(event)">';
+  html += '<div class="modal" onclick="event.stopPropagation()">';
+  html += '<button class="modal-close" onclick="closeModal()">✕</button>';
+
+  if (sc.stage === 'pick') {
+    var canAI = ai.sample && ai.images;
+    html += '<div class="modal-title">' + (sc.mode === 'shelf' ? 'Photo of a shelf' : (canAI ? 'Barcode or label' : 'Scan a barcode')) + '</div>';
+    if (canAI) {
+      html += '<div class="seg">';
+      html += '<button class="' + (sc.mode === 'shelf' ? 'on' : '') + '" onclick="setScanMode(\'shelf\')">Whole shelf</button>';
+      html += '<button class="' + (sc.mode === 'code' ? 'on' : '') + '" onclick="setScanMode(\'code\')">One item</button>';
+      html += '</div>';
+    }
+    html += '<label class="lbl">Where is it?</label><div class="seg">';
+    LOCATIONS.forEach(function(l) {
+      html += '<button class="' + (sc.location === l.id ? 'on' : '') + '" onclick="setScanLoc(\'' + l.id + '\')">' + l.icon + ' ' + l.label + '</button>';
+    });
+    html += '</div>';
+    var multi = sc.mode === 'shelf' && ai.maxImages > 1;
+    html += '<div class="shot-row">';
+    html += '<label class="btn-primary shot">📷 Take photo<input type="file" accept="image/*" capture="environment" hidden onchange="runScan(this)"></label>';
+    html += '<label class="btn-secondary shot">🖼 Choose' + (multi ? ' photos' : ' a photo') + '<input type="file" accept="image/*"' + (multi ? ' multiple' : '') + ' hidden onchange="runScan(this)"></label>';
+    html += '</div>';
+    if (sc.mode === 'shelf') {
+      html += '<ul class="tips"><li>Step back so the whole shelf fits, in good light.</li><li>Turn labels to face out. Claude counts what it can see.</li>' +
+        '<li>Dates are usually too small to read from a shelf photo. Those items get a blank date to fill in later, or use “Read date” on the item.</li>' +
+        (multi ? '<li>You can pick up to ' + ai.maxImages + ' photos at once, for example the left and right half of a shelf.</li>' : '') + '</ul>';
+    } else {
+      html += '<ul class="tips"><li>Fill the frame with the barcode, or the front of the package.</li>' +
+        (canAI ? '<li>A photo of the Nutrition Facts panel also saves the nutrition.</li><li>If the barcode matches something you already have, it adds one more.</li>' : '<li>Scanning the same barcode again adds one more.</li>') + '</ul>';
+    }
+    if (sc.error) html += '<div class="safety-banner">' + esc(sc.error) + '</div>';
+  } else if (sc.stage === 'working') {
+    html += '<div class="modal-title">Reading your photo…</div>';
+    html += '<div class="nutrition-loading"><div class="spinner"></div>' + esc(sc.note || 'Claude is looking at the photo. This can take up to a minute.') + '</div>';
+    html += '<div class="modal-actions"><button class="btn-secondary" onclick="stopScan()">Stop</button></div>';
+  } else if (sc.stage === 'review') {
+    html += renderScanReview(sc);
+  }
+  html += '</div></div>';
+  app.innerHTML = html;
+}
+
+window.setScanMode = function(m) { state.scan.mode = m; state.scan.error = ''; render(); };
+window.setScanLoc = function(l) { state.scan.location = l; render(); };
+window.stopScan = function() { if (state.scan && state.scan.ctl) state.scan.ctl.abort(); };
+
+var SHELF_PROMPT = function(loc) {
+  return 'You are taking stock of a household ' + loc + ' from the photo(s). List every distinct food or drink product you can see. ' +
+    'Group identical products into one entry and count them. Estimate counts for items partly hidden, and mark those confidence "low". ' +
+    'Use short generic names a cook would use ("black beans", "chicken thighs", "peanut butter"); put the brand separately. ' +
+    'Only fill bestBy when a best-by, use-by or expiration date is clearly legible on that product; never guess one. ' + DATE_RULES +
+    ' Category must be one of: ' + AISLE_ORDER.join(', ') + '. ' +
+    'Reply with only JSON: {"items":[{"name":string,"brand":string,"quantity":number,"unit":"can, jar, box, bag, bottle, carton, pack, or empty for loose items",' +
+    '"size":"package size if legible, else empty","category":string,"bestBy":"YYYY-MM-DD or empty","dateText":"date text as printed or empty",' +
+    '"confidence":"high|medium|low","tags":["up to 2 short lowercase tags such as breakfast, snack, baking"]}]}';
+};
+
+var ITEM_PROMPT = function(loc, code) {
+  return 'The photo shows one grocery product kept in the ' + loc + '. It may show the front, the barcode, the date or the Nutrition Facts panel. ' +
+    (code ? 'Its barcode was decoded as ' + code + '. ' : '') +
+    'Identify the product. Only fill bestBy if a date is clearly legible. ' + DATE_RULES +
+    ' Only fill nutrition if a Nutrition Facts panel is visible, copying per-serving values as printed. Category must be one of: ' + AISLE_ORDER.join(', ') + '. ' +
+    'Reply with only JSON: {"items":[{"name":"short generic name","brand":string,"quantity":1,"unit":"can, jar, box, bag, bottle, carton, pack, or empty",' +
+    '"size":string,"category":string,"bestBy":"YYYY-MM-DD or empty","dateText":string,"barcode":"digits printed under the barcode if legible, else empty",' +
+    '"confidence":"high|medium|low","tags":[],"nutrition":' + NUTRI_JSON + ' or null}]}';
+};
+
+window.runScan = function(input) {
+  var files = Array.prototype.slice.call(input.files || []);
+  if (!files.length) return;
+  var sc = state.scan;
+  var canAI = ai.sample && ai.images;
+  files = files.slice(0, Math.max(1, sc.mode === 'shelf' ? ai.maxImages : 1));
+  sc.stage = 'working';
+  sc.error = '';
+  sc.note = sc.mode === 'code' ? 'Looking for a barcode…' : '';
+  sc.ctl = new AbortController();
+  render();
+
+  Promise.all(files.map(prepImage)).then(function(imgs) {
+    if (sc.mode === 'code') {
+      return decodeBarcode(imgs[0]).then(function(code) {
+        if (code) {
+          var have = state.pantry.filter(function(p) { return p.barcode === code; })[0];
+          if (have) {
+            upsertPantry({ name: have.name, barcode: code, quantity: 1, unit: have.unit, location: have.location }, 'add');
+            saveState();
+            state.modal = null;
+            render();
+            showToast('Added another ' + have.name + ' (now ' + qtyLabel(findPantryItem(have.id)) + ')');
+            return 'done';
+          }
+        }
+        if (!canAI) {
+          state.modal = null;
+          openNewPantryItem({ barcode: code || '', location: sc.location });
+          if (!code) showToast('No barcode found. Fill it in by hand.');
+          return 'done';
+        }
+        sc.code = code || '';
+        sc.note = 'Claude is reading the package…';
+        if (state.modal === 'photoScan') render();
+        return ai.sample.json(ITEM_PROMPT(LOCATION_LABEL[sc.location].toLowerCase(), code), { images: imgs, signal: sc.ctl.signal });
+      });
+    }
+    return ai.sample.json(SHELF_PROMPT(LOCATION_LABEL[sc.location].toLowerCase()), { images: imgs, signal: sc.ctl.signal });
+  }).then(function(r) {
+    if (r === 'done' || !state.scan || state.modal !== 'photoScan') return;
+    var list = (r && Array.isArray(r.items)) ? r.items : [];
+    sc.items = list.filter(function(x) { return x && x.name; }).map(function(x) {
+      var bb = /^\d{4}-\d{2}-\d{2}$/.test(x.bestBy || '') ? x.bestBy : '';
+      return {
+        keep: true, name: String(x.name).trim(), brand: x.brand || '', size: x.size || '',
+        quantity: x.quantity == null || isNaN(Number(x.quantity)) ? 1 : Number(x.quantity),
+        unit: x.unit || '', category: AISLE_ORDER.indexOf(x.category) !== -1 ? x.category : categorizeIngredient(String(x.name)),
+        bestBy: bb, dateText: x.dateText || '', confidence: x.confidence || 'medium', tags: Array.isArray(x.tags) ? uniq(x.tags).slice(0, 3) : [],
+        barcode: (sc.code || x.barcode || '').replace(/\D/g, ''), location: sc.location,
+        nutrition: x.nutrition && x.nutrition.calories != null ? Object.assign({}, x.nutrition, { source: 'label', updatedAt: Date.now() }) : null
+      };
+    });
+    if (!sc.items.length) {
+      sc.stage = 'pick';
+      sc.error = 'Claude could not make out any food in that photo. Try again with more light, or closer.';
+    } else {
+      sc.stage = 'review';
+    }
+    render();
+  }).catch(function(e) {
+    if (!state.scan) return;
+    aiHide(e);
+    sc.stage = 'pick';
+    sc.error = e && e.code === 'cancelled' ? '' : aiErrorText(e);
+    if (state.modal === 'photoScan') render();
+  });
+};
+
+function scanMatch(it) {
+  var key = normalizeName(it.name);
+  return state.pantry.filter(function(p) {
+    return (it.barcode && p.barcode === it.barcode) || (normalizeName(p.name) === key && (p.location || 'pantry') === it.location);
+  })[0];
+}
+
+function renderScanReview(sc) {
+  var kept = sc.items.filter(function(i) { return i.keep; }).length;
+  var html = '<div class="modal-title">Check what Claude found</div>';
+  html += '<p class="fine-print" style="margin-top:0;">Fix anything that is wrong, untick what you do not want, then save. Blank dates stay blank so you can add them later.</p>';
+  sc.items.forEach(function(it, i) {
+    var m = scanMatch(it);
+    html += '<div class="rv' + (it.keep ? '' : ' off') + '">';
+    html += '<div class="rv-top"><input type="checkbox" aria-label="Keep" ' + (it.keep ? 'checked' : '') + ' onchange="rvSet(' + i + ',\'keep\',this.checked)">';
+    html += '<input class="rv-name" value="' + esc(it.name) + '" onchange="rvSet(' + i + ',\'name\',this.value)">';
+    if (it.confidence === 'low') html += '<span class="chip-hint" title="Partly hidden or hard to read">check</span>';
+    html += '</div>';
+    if (it.brand || it.size) html += '<div class="rv-sub">' + esc([it.brand, it.size].filter(Boolean).join(' · ')) + '</div>';
+    html += '<div class="rv-grid">';
+    html += '<label>Count<input type="number" inputmode="decimal" min="0" step="any" value="' + esc(String(it.quantity)) + '" onchange="rvSet(' + i + ',\'quantity\',this.value)"></label>';
+    html += '<label>Unit<input value="' + esc(it.unit) + '" list="unit-list" onchange="rvSet(' + i + ',\'unit\',this.value)"></label>';
+    html += '<label>Best by<input type="date" value="' + esc(it.bestBy) + '" onchange="rvSet(' + i + ',\'bestBy\',this.value)"></label>';
+    html += '<label>Where<select onchange="rvSet(' + i + ',\'location\',this.value)">';
+    LOCATIONS.forEach(function(l) { html += '<option value="' + l.id + '"' + (it.location === l.id ? ' selected' : '') + '>' + l.label + '</option>'; });
+    html += '</select></label>';
+    html += '</div>';
+    var notes = [];
+    if (!it.bestBy) notes.push('Date not visible, add later');
+    else if (it.dateText) notes.push('Read "' + it.dateText + '"');
+    if (it.nutrition) notes.push('Nutrition label saved');
+    if (m) notes.push('Already have ' + qtyLabel(m) + (sc.mode === 'shelf' ? ', count will be updated' : ', will add to it'));
+    if (notes.length) html += '<div class="rv-note">' + esc(notes.join(' · ')) + '</div>';
+    html += '</div>';
+  });
+  html += '<datalist id="unit-list"><option value="can"><option value="jar"><option value="box"><option value="bag"><option value="bottle"><option value="carton"><option value="pack"><option value="lb"></datalist>';
+  html += '<div class="modal-actions">';
+  html += '<button class="btn-secondary" onclick="setScanStage(\'pick\')">Retake</button>';
+  html += '<button class="btn-primary" onclick="saveScan()"' + (kept ? '' : ' disabled') + '>Save ' + kept + ' item' + (kept === 1 ? '' : 's') + '</button>';
+  html += '</div>';
+  return html;
+}
+
+window.rvSet = function(i, field, val) {
+  var it = state.scan.items[i];
+  if (!it) return;
+  if (field === 'quantity') val = val === '' ? null : Number(val);
+  it[field] = val;
+  if (field === 'keep' || field === 'location') render();
+};
+
+window.setScanStage = function(s) { state.scan.stage = s; state.scan.error = ''; render(); };
+
+window.saveScan = function() {
+  var sc = state.scan;
+  var n = 0;
+  sc.items.forEach(function(it) {
+    if (!it.keep || !it.name) return;
+    upsertPantry({
+      name: it.name, brand: it.brand, size: it.size, quantity: it.quantity, unit: it.unit, location: it.location,
+      category: it.category, tags: it.tags, bestBy: it.bestBy, barcode: it.barcode, nutrition: it.nutrition
+    }, sc.mode === 'shelf' ? 'set' : 'add');
+    n++;
+  });
+  state.scan = null;
+  state.modal = null;
+  state.pantryFilter = 'all';
+  saveState();
+  render();
+  var undated = state.pantry.filter(function(p) { return !p.bestBy; }).length;
+  showToast('Saved ' + n + ' item' + (n === 1 ? '' : 's') + (undated ? '. ' + undated + ' still need a date.' : ''));
+};
+
+// ══════════════════════════════════════════════════════════════
+// MEAL IDEAS FROM WHAT'S ON HAND
+// ══════════════════════════════════════════════════════════════
+
+window.openIdeas = function() {
+  state.ideas = { stage: 'working', list: [], error: '' };
+  state.modal = 'ideas';
+  render();
+  var inv = activePantry().map(function(p) {
+    var n = daysUntil(p.bestBy);
+    return '- ' + p.name + ' (' + qtyLabel(p) + ', ' + (p.location || 'pantry') + (n != null ? ', best by in ' + n + ' days' : '') + ')';
+  }).join('\n');
+  var avoid = state.household.map(function(m) {
+    var a = (m.avoid || []).map(function(k) { return RESTRICTIONS[k] ? RESTRICTIONS[k].label : k; });
+    return a.length ? (m.name || 'Someone') + ' avoids ' + a.join(', ') : '';
+  }).filter(Boolean).join('; ');
+  var prompt = 'Suggest 5 home-cooked meals this household can make mostly from what they have. Put meals that use food expiring soonest first. ' +
+    'Keep shopping to 3 items or fewer per meal. Assume these staples are on hand: ' + state.pantryExclusions.join(', ') + '. ' +
+    (avoid ? 'Household restrictions, which every meal must respect: ' + avoid + '. ' : '') +
+    'Do not repeat these existing recipes: ' + (state.recipes.map(function(r) { return r.title; }).join(', ') || 'none') + '.\n\nOn hand:\n' + inv +
+    '\n\nReply with only JSON: {"ideas":[{"title":string,"why":"one short sentence","uses":["on-hand items used"],"missing":["items to buy"],' +
+    '"servings":number,"prepTime":minutes,"cookTime":minutes,"ingredients":[{"name":string,"quantity":number,"unit":string}],"instructions":"numbered steps, one per line"}]}';
+  ai.sample.json(prompt, { cache: false }).then(function(r) {
+    if (state.modal !== 'ideas') return;
+    state.ideas.list = (r && Array.isArray(r.ideas) ? r.ideas : []).filter(function(x) { return x && x.title; });
+    state.ideas.stage = state.ideas.list.length ? 'done' : 'error';
+    if (!state.ideas.list.length) state.ideas.error = 'No ideas came back. Try again.';
+    render();
+  }, function(e) {
+    aiHide(e);
+    if (state.modal !== 'ideas') return;
+    state.ideas.stage = 'error';
+    state.ideas.error = aiErrorText(e);
+    render();
+  });
+};
+
+function renderIdeasModal() {
+  var s = state.ideas;
+  var html = '<div class="modal-overlay" onclick="closeModal(event)"><div class="modal" onclick="event.stopPropagation()">';
+  html += '<button class="modal-close" onclick="closeModal()">✕</button>';
+  html += '<div class="modal-title">✨ Ideas from the pantry</div>';
+  if (s.stage === 'working') {
+    html += '<div class="nutrition-loading"><div class="spinner"></div>Claude is looking through the pantry…</div>';
+  } else if (s.stage === 'error') {
+    html += '<div class="safety-banner">' + esc(s.error) + '</div>';
+    if (ai.sample) html += '<button class="btn-primary" onclick="openIdeas()">Try again</button>';
+  } else {
+    s.list.forEach(function(idea, i) {
+      html += '<div class="card idea">';
+      html += '<h3>' + esc(idea.title) + '</h3>';
+      if (idea.why) html += '<div class="meta">' + esc(idea.why) + '</div>';
+      html += '<div class="chips">';
+      (idea.uses || []).slice(0, 6).forEach(function(u) { html += '<span class="chip-safe">' + esc(u) + '</span>'; });
+      (idea.missing || []).forEach(function(u) { html += '<span class="chip-hint">buy ' + esc(u) + '</span>'; });
+      html += '</div>';
+      html += '<div class="actions">' + (idea._saved ? '<span class="chip-safe">Saved to recipes</span>' : '<button class="pill" onclick="saveIdea(' + i + ')">+ Save as recipe</button>') + '</div>';
+      html += '</div>';
+    });
+    html += '<button class="btn-secondary" style="width:100%" onclick="openIdeas()">↻ Different ideas</button>';
+  }
+  html += '</div></div>';
+  app.innerHTML = html;
+}
+
+window.saveIdea = function(i) {
+  var idea = state.ideas.list[i];
+  if (!idea || idea._saved) return;
+  var now = Date.now();
+  state.recipes = state.recipes.concat([{
+    id: uid(), title: String(idea.title), servings: Number(idea.servings) || 4,
+    prepTime: Number(idea.prepTime) || null, cookTime: Number(idea.cookTime) || null, sourceUrl: null,
+    instructions: String(idea.instructions || ''), dietaryTags: [],
+    ingredients: (idea.ingredients || []).filter(function(g) { return g && g.name; }).map(function(g) {
+      return { name: String(g.name), quantity: Number(g.quantity) || 0, unit: String(g.unit || ''), category: categorizeIngredient(String(g.name)) };
+    }),
+    createdAt: now, updatedAt: now
+  }]);
+  idea._saved = true;
+  saveState();
+  render();
+  showToast('Saved. Plan it from the Meals tab.');
+};
 
 // ══════════════════════════════════════════════════════════════
 // NUTRITION (USDA FoodData Central API)
@@ -1802,6 +3451,91 @@ window.refreshNutrition = function(recipeId) {
   }
   if (recipe) loadAndRenderNutrition(recipe);
 };
+
+// ══════════════════════════════════════════════════════════════
+// INIT
+// ══════════════════════════════════════════════════════════════
+
+loadState();
+getWeekStart();
+
+// Add a few demo recipes on first load
+if (state.recipes.length === 0 && !lsGet('household-meals-demo-loaded')) {
+  var demoRecipes = [
+    {
+      id: uid(),
+      title: 'Simple Pasta Pesto',
+      servings: 4,
+      prepTime: 5,
+      cookTime: 15,
+      sourceUrl: null,
+      instructions: 'Cook pasta. Blend basil, garlic, pine nuts, parmesan, and olive oil. Toss together.',
+      dietaryTags: ['vegetarian'],
+      ingredients: [
+        { name: 'pasta', quantity: 1, unit: 'lb', category: 'pantry_dry' },
+        { name: 'fresh basil', quantity: 2, unit: 'cups', category: 'produce' },
+        { name: 'garlic', quantity: 2, unit: 'cloves', category: 'produce' },
+        { name: 'pine nuts', quantity: 0.25, unit: 'cup', category: 'pantry_dry' },
+        { name: 'parmesan cheese', quantity: 0.5, unit: 'cup', category: 'dairy_eggs' },
+        { name: 'olive oil', quantity: 0.33, unit: 'cup', category: 'spices_condiments' },
+        { name: 'salt', quantity: 1, unit: 'tsp', category: 'spices_condiments' }
+      ],
+      createdAt: Date.now(),
+      updatedAt: Date.now()
+    },
+    {
+      id: uid(),
+      title: 'Greek Salad',
+      servings: 6,
+      prepTime: 15,
+      cookTime: 0,
+      sourceUrl: null,
+      instructions: 'Chop all vegetables. Toss with olive oil, lemon juice, salt, and pepper.',
+      dietaryTags: ['vegetarian','vegan','gluten-free','dairy-free'],
+      ingredients: [
+        { name: 'cucumber', quantity: 2, unit: '', category: 'produce' },
+        { name: 'tomato', quantity: 4, unit: '', category: 'produce' },
+        { name: 'red onion', quantity: 0.5, unit: '', category: 'produce' },
+        { name: 'bell pepper', quantity: 1, unit: '', category: 'produce' },
+        { name: 'olive oil', quantity: 0.25, unit: 'cup', category: 'spices_condiments' },
+        { name: 'lemon', quantity: 1, unit: '', category: 'produce' },
+        { name: 'salt', quantity: 1, unit: 'tsp', category: 'spices_condiments' },
+        { name: 'black pepper', quantity: 0.5, unit: 'tsp', category: 'spices_condiments' }
+      ],
+      createdAt: Date.now(),
+      updatedAt: Date.now()
+    },
+    {
+      id: uid(),
+      title: 'Chicken Stir-Fry',
+      servings: 4,
+      prepTime: 15,
+      cookTime: 10,
+      sourceUrl: null,
+      instructions: 'Slice chicken and vegetables. Heat oil in wok. Cook chicken, then vegetables. Add soy sauce and toss.',
+      dietaryTags: ['dairy-free'],
+      ingredients: [
+        { name: 'chicken breast', quantity: 1.5, unit: 'lb', category: 'meat_seafood' },
+        { name: 'broccoli', quantity: 1, unit: 'head', category: 'produce' },
+        { name: 'bell pepper', quantity: 2, unit: '', category: 'produce' },
+        { name: 'onion', quantity: 1, unit: '', category: 'produce' },
+        { name: 'garlic', quantity: 3, unit: 'cloves', category: 'produce' },
+        { name: 'soy sauce', quantity: 3, unit: 'tbsp', category: 'pantry_dry' },
+        { name: 'sesame oil', quantity: 1, unit: 'tbsp', category: 'spices_condiments' },
+        { name: 'rice', quantity: 2, unit: 'cups', category: 'pantry_dry' }
+      ],
+      createdAt: Date.now(),
+      updatedAt: Date.now()
+    }
+  ];
+  state.recipes = demoRecipes;
+  saveState();
+  lsSet('household-meals-demo-loaded', '1');
+  render();
+}
+
+render();
+initCapabilities();
 
 })(); // IIFE
 </script>
