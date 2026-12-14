@@ -917,6 +917,9 @@ function renderRecipesTab() {
     if (ai.sample) html += '<button class="pill" onclick="openIdeas()">✨ New ideas from the pantry</button>';
     html += '</div>';
   }
+  if (ai.sample) {
+    html += '<div class="make-row"><button class="pill" onclick="openRecipeImport()">' + (ai.images ? '📷 Import a recipe from a photo or text' : '📋 Import a recipe from text') + '</button></div>';
+  }
 
   // Tag filters
   html += '<div class="filter-pills">';
@@ -1175,6 +1178,8 @@ function renderModal() {
     renderPhotoScanModal();
   } else if (state.modal === 'ideas') {
     renderIdeasModal();
+  } else if (state.modal === 'recipeImport') {
+    renderRecipeImportModal();
   } else if (state.modal === 'addGroceryItem') {
     renderAddItemModal();
   } else if (state.modal === 'freeText') {
@@ -1184,13 +1189,13 @@ function renderModal() {
 
 function renderRecipeModal() {
   var editing = state.editingRecipeId;
-  var r = editing ? findRecipe(editing) : null;
+  var r = editing ? findRecipe(editing) : (state.recipeDraft || null);
 
   var html = '';
   html += '<div class="modal-overlay" onclick="closeModal(event)">';
   html += '<div class="modal" onclick="event.stopPropagation()">';
   html += '<button class="modal-close" onclick="closeModal()">✕</button>';
-  html += '<div class="modal-title">' + (editing ? 'Edit Recipe' : 'New Recipe') + '</div>';
+  html += '<div class="modal-title">' + (editing ? 'Edit Recipe' : (state.recipeDraft ? 'Check the imported recipe' : 'New Recipe')) + '</div>';
 
   html += '<div class="form-group"><label>Title</label>';
   html += '<input id="r-title" value="' + (r ? esc(r.title) : '') + '" placeholder="Recipe name"></div>';
@@ -1545,6 +1550,7 @@ window.saveRecipe = function() {
   state.modal = null;
   state.editingRecipeId = null;
   state.recipeTags = [];
+  state.recipeDraft = null;
   saveState();
   showToast(state.editingRecipeId ? 'Recipe updated' : 'Recipe added');
   render();
@@ -1791,6 +1797,9 @@ window.closeModal = function(e) {
   state.pantryDraft = null;
   state.pantryBusy = null;
   state.ideas = null;
+  state.recipeDraft = null;
+  if (state.recipeImport && state.recipeImport.ctl) state.recipeImport.ctl.abort();
+  state.recipeImport = null;
   state.modal = null;
   state.editingRecipeId = null;
   state.recipeTags = [];
@@ -3450,6 +3459,100 @@ window.refreshNutrition = function(recipeId) {
     }
   }
   if (recipe) loadAndRenderNutrition(recipe);
+};
+
+
+// ══════════════════════════════════════════════════════════════
+// RECIPE IMPORT: photo of a cookbook page or card, or pasted text
+// ══════════════════════════════════════════════════════════════
+
+window.openRecipeImport = function() {
+  state.recipeImport = { stage: 'pick', error: '' };
+  state.modal = 'recipeImport';
+  render();
+};
+
+function renderRecipeImportModal() {
+  var ri = state.recipeImport;
+  var html = '<div class="modal-overlay" onclick="closeModal(event)"><div class="modal" onclick="event.stopPropagation()">';
+  html += '<button class="modal-close" onclick="closeModal()">✕</button>';
+  html += '<div class="modal-title">Import a recipe</div>';
+  if (ri.stage === 'working') {
+    html += '<div class="nutrition-loading"><div class="spinner"></div>Claude is reading the recipe…</div>';
+    html += '<div class="modal-actions"><button class="btn-secondary" onclick="stopRecipeImport()">Stop</button></div>';
+  } else {
+    if (ai.images) {
+      html += '<div class="shot-row">';
+      html += '<label class="btn-primary shot">📷 Take photo<input type="file" accept="image/*" capture="environment" hidden onchange="importRecipePhoto(this)"></label>';
+      html += '<label class="btn-secondary shot">🖼 Choose photos<input type="file" accept="image/*"' + (ai.maxImages > 1 ? ' multiple' : '') + ' hidden onchange="importRecipePhoto(this)"></label>';
+      html += '</div>';
+      html += '<p class="fine-print">A cookbook page, a recipe card or a screenshot. For a recipe over two pages, choose both photos at once.</p>';
+    }
+    html += '<div class="form-group"><label for="ri-text">' + (ai.images ? 'Or paste the recipe text' : 'Paste the recipe text') + '</label>';
+    html += '<textarea id="ri-text" placeholder="Copy the ingredients and steps from a website and paste them here"></textarea></div>';
+    html += '<button class="btn-primary" style="width:100%" onclick="importRecipeText()">Read pasted text</button>';
+    html += '<p class="fine-print">Importing straight from a web link needs the app to fetch the page, which only works in the version hosted outside Claude.</p>';
+    if (ri.error) html += '<div class="safety-banner">' + esc(ri.error) + '</div>';
+  }
+  html += '</div></div>';
+  app.innerHTML = html;
+}
+
+var RECIPE_JSON = 'Reply with only JSON: {"recipe":{"title":string,"servings":number,"prepTime":minutes or null,"cookTime":minutes or null,' +
+  '"ingredients":[{"quantity":number (convert fractions, 0 if none),"unit":"short unit like cup, tbsp, tsp, lb, oz, g, can, clove, or empty","name":"ingredient name without prep words where possible"}],' +
+  '"instructions":"numbered steps, one per line","dietaryTags":["only from: ' + DIETARY_TAGS.join(', ') + '"],"source":"book or site name if shown, else empty"}} ' +
+  'If there is no recipe, reply {"recipe":null}. Copy amounts exactly; do not invent missing ones.';
+
+function runRecipeImport(input, opts) {
+  var ri = state.recipeImport;
+  ri.stage = 'working'; ri.error = '';
+  ri.ctl = new AbortController();
+  opts.signal = ri.ctl.signal;
+  render();
+  ai.sample.json(input, opts).then(function(r) {
+    if (state.modal !== 'recipeImport') return;
+    var rec = r && r.recipe;
+    if (!rec || !rec.title) {
+      ri.stage = 'pick'; ri.error = 'No recipe could be read from that. Try a clearer photo or paste more of the text.'; render(); return;
+    }
+    state.recipeImport = null;
+    state.recipeDraft = {
+      title: String(rec.title), servings: Number(rec.servings) || 4,
+      prepTime: Number(rec.prepTime) || '', cookTime: Number(rec.cookTime) || '',
+      sourceUrl: '', instructions: String(rec.instructions || '') + (rec.source ? '\n\nSource: ' + rec.source : ''),
+      ingredients: (rec.ingredients || []).filter(function(g) { return g && g.name; }).map(function(g) {
+        return { name: String(g.name), quantity: Number(g.quantity) || '', unit: String(g.unit || '') };
+      }),
+      dietaryTags: (rec.dietaryTags || []).filter(function(t) { return DIETARY_TAGS.indexOf(t) !== -1; })
+    };
+    state.editingRecipeId = null;
+    state.recipeTags = state.recipeDraft.dietaryTags.slice();
+    state.modal = 'addRecipe';
+    render();
+  }, function(e) {
+    aiHide(e);
+    if (state.modal !== 'recipeImport') return;
+    ri.stage = 'pick';
+    ri.error = e && e.code === 'cancelled' ? '' : aiErrorText(e);
+    render();
+  });
+}
+
+window.stopRecipeImport = function() { if (state.recipeImport && state.recipeImport.ctl) state.recipeImport.ctl.abort(); };
+
+window.importRecipePhoto = function(input) {
+  var files = Array.prototype.slice.call(input.files || []).slice(0, Math.max(1, ai.maxImages || 1));
+  if (!files.length || !ai.sample) return;
+  Promise.all(files.map(prepImage)).then(function(imgs) {
+    runRecipeImport('The photo(s) show a recipe, for example a cookbook page, a recipe card or a screenshot. Transcribe it. ' + RECIPE_JSON, { images: imgs });
+  });
+};
+
+window.importRecipeText = function() {
+  var el = document.getElementById('ri-text');
+  var text = el ? el.value.trim() : '';
+  if (!text) { showToast('Paste a recipe first'); return; }
+  runRecipeImport('Below is recipe text copied from somewhere, possibly with extra page clutter. Pull out the recipe.\n\n' + text.slice(0, 40000) + '\n\n' + RECIPE_JSON, {});
 };
 
 // ══════════════════════════════════════════════════════════════
