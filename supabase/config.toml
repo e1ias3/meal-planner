@@ -1,0 +1,5 @@
+# Supabase CLI settings for Household Meals. Only the parts this app needs.
+project_id = "household-meals"
+
+[functions.ai]
+verify_jwt = true

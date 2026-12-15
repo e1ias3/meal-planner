@@ -215,7 +215,7 @@
 
   /* --- Pantry (v3) --- */
   .topbar h1{display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; padding-right:84px;}
-  .sync-pill{display:inline-block; font-family:'Work Sans',sans-serif; font-size:11px; font-weight:500; color:var(--muted); background:var(--tag); border-radius:999px; padding:2px 9px; margin:-6px 0 10px;}
+  .sync-pill{display:inline-block; border:none; cursor:pointer; font-family:'Work Sans',sans-serif; font-size:11px; font-weight:500; color:var(--muted); background:var(--tag); border-radius:999px; padding:2px 9px; margin:-6px 0 10px;}
   .sync-pill.live{background:#E3EBDD; color:var(--sage-dark);}
   .sync-pill.error,.sync-pill.waiting{background:#F6E3DF; color:var(--danger);}
   .tabs{gap:18px; overflow-x:auto;}
@@ -239,6 +239,9 @@
   .p-qty span{font-size:13px; min-width:44px; text-align:center; color:var(--ink);}
   .p-qty button{width:36px; height:36px; border-radius:50%; border:1px solid var(--line); background:var(--cream); font-size:18px; color:var(--sage-dark); line-height:1;}
   .pill-soon{background:#F6E3DF; color:var(--danger);}
+  .supa-row{display:flex; gap:8px; margin:6px 0;}
+  .supa-row button{flex:none; padding-left:16px; padding-right:16px;}
+  .supa-row input{flex:1; min-width:0; padding:9px 10px; border:1px solid var(--line); border-radius:8px; font-size:15px; background:var(--card);}
   .link-btn{background:none; border:none; color:var(--sage); font-size:13px; padding:4px 0 10px; text-decoration:underline;}
   .row2{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:10px;}
   .date-row{display:flex; gap:8px; align-items:center;}
@@ -800,7 +803,7 @@ function render() {
   var html = '';
   html += '<div class="topbar">';
   html += '<h1>Household Meals</h1>';
-  html += '<div class="sync-pill ' + sync.status + '">' + esc(syncLabel()) + '</div>';
+  html += '<button class="sync-pill ' + sync.status + '" onclick="openHousehold()">' + esc(syncLabel()) + '</button>';
   html += '<div class="tabs">';
   for (var ti = 0; ti < tabs.length; ti++) {
     html += '<button class="tab ' + (state.activeTab === tabs[ti][0] ? 'active' : '') + '" onclick="setTab(\'' + tabs[ti][0] + '\')">' + tabs[ti][1] + '</button>';
@@ -918,7 +921,7 @@ function renderRecipesTab() {
     html += '</div>';
   }
   if (ai.sample) {
-    html += '<div class="make-row"><button class="pill" onclick="openRecipeImport()">' + (ai.images ? '📷 Import a recipe from a photo or text' : '📋 Import a recipe from text') + '</button></div>';
+    html += '<div class="make-row"><button class="pill" onclick="openRecipeImport()">' + (ai.urlImport ? '📥 Import a recipe (link, photo or text)' : ai.images ? '📷 Import a recipe from a photo or text' : '📋 Import a recipe from text') + '</button></div>';
   }
 
   // Tag filters
@@ -1316,6 +1319,8 @@ function renderHouseholdModal() {
   html += '<div class="form-group" style="margin-top:20px; border-top:1px solid var(--line); padding-top:16px;">';
   html += '<label>Sharing</label>';
   html += '<p class="fine-print" style="margin-top:0;">' + esc(syncExplainer()) + '</p>';
+  if (supa.url) html += renderSupaSharing();
+  else if (!window.claude) html += renderServerSetup();
   html += '</div>';
 
   html += '<div class="form-group" style="margin-top:8px; border-top:1px solid var(--line); padding-top:16px;">';
@@ -2080,17 +2085,21 @@ function syncLabel() {
     connecting: 'Connecting…',
     waiting: 'Shared data not reachable yet',
     live: 'Shared with household',
+    signedout: 'On this device · tap to share',
+    nohousehold: 'Signed in · join your household',
     readonly: 'View only',
     error: 'Not syncing'
   }[sync.status] || '';
 }
 
 function syncExplainer() {
-  if (sync.status === 'live' || sync.status === 'readonly') {
+  if (sync.status === 'live' || sync.status === 'readonly' || (supa.url && supa.household)) {
+    if (supa.url) return 'Recipes, the meal plan, the pantry and the grocery list are shared live with everyone in your household.';
     return 'Recipes, the meal plan, the pantry and the grocery list are shared live with everyone this app is shared with in Claude. ' +
       'To let someone in the household change things, open Share and invite them as an Editor or Contributor. Viewers can look but not edit.' +
       (sync.status === 'readonly' ? ' You can view but not edit right now.' : '');
   }
+  if (supa.url) return 'Right now everything lives on this phone only. Sign in below to share it with your household.';
   return 'Right now everything lives in this browser only. Open this app in Claude to share the pantry, recipes and meal plan with the household.';
 }
 
@@ -2122,19 +2131,31 @@ function settingsObj() {
 
 function clean(o) { return JSON.parse(JSON.stringify(o)); }
 
+// A write that never reached the store is forgotten, so the next save sends it again.
+function forgetSynced(path) {
+  if (path === 'meta/settings') { sync.synced.__settings = null; return; }
+  var i = path.indexOf('/'), c = path.slice(0, i), id = path.slice(i + 1);
+  if (sync.synced[c]) delete sync.synced[c][id];
+}
+
 function queueWrite(path, data) {
   var ref = sync.db.doc(path);
+  function ok() { if (sync.status === 'error' && sync.ready) { sync.status = sync.readonly ? 'readonly' : 'live'; scheduleRender(); } }
   sync.chains[path] = (sync.chains[path] || Promise.resolve()).then(function() {
     return data === null ? ref.delete() : ref.set(data);
-  }).catch(function(e) {
+  }).then(ok).catch(function(e) {
     var code = e && e.code;
     if (code === 'invalid_argument') { sync.readonly = true; sync.status = 'readonly'; showToast('You can view but not edit the shared data'); }
-    else if (code === 'quota_exceeded') { showToast('Shared storage is full. Delete some old items.'); }
-    else if (code === 'unavailable') { return new Promise(function(r) { setTimeout(r, 800 + Math.random() * 800); }).then(function() { return data === null ? ref.delete() : ref.set(data); }).catch(function() { sync.status = 'error'; }); }
-    else { sync.status = 'error'; }
+    else if (code === 'quota_exceeded') { forgetSynced(path); showToast('Shared storage is full. Delete some old items.'); }
+    else if (code === 'unavailable') { return new Promise(function(r) { setTimeout(r, 800 + Math.random() * 800); }).then(function() { return data === null ? ref.delete() : ref.set(data); }).then(ok).catch(function() { forgetSynced(path); sync.status = 'error'; scheduleRender(); }); }
+    else { forgetSynced(path); sync.status = 'error'; }
     scheduleRender();
   });
 }
+
+// Back online, or back in the app: send anything that did not go through.
+window.addEventListener('online', function() { if (sync.ready) syncPush(); });
+document.addEventListener('visibilitychange', function() { if (document.visibilityState === 'visible' && sync.ready) syncPush(); });
 
 // Write only what changed since the store last confirmed it.
 function syncPush() {
@@ -2219,7 +2240,7 @@ function checkReady() {
       (sync.remote[c] || []).forEach(function(d) { remoteIds[d.id] = true; });
       keep[c] = collItems(c).filter(function(it) {
         var t = it.updatedAt || it.addedAt || it.createdAt || 0;
-        return !remoteIds[it.id] && t >= bootTime;
+        return !remoteIds[it.id] && t >= bootTime && !it.isDemo;
       });
       applyRemote(c);
       if (keep[c].length) setColl(c, collItems(c).concat(keep[c]));
@@ -2305,7 +2326,13 @@ function aiErrorText(e) {
   if (code === 'image_rejected') return 'That photo could not be read. Try another one (JPEG or PNG).';
   if (code === 'invalid_json' || code === 'empty_completion') return 'The answer came back garbled. Try again, maybe with a closer photo.';
   if (code === 'refused') return 'Claude would not read that photo. Try a different one.';
-  if (code === 'session_expired') return 'Sign in to Claude again, then retry.';
+  if (code === 'session_expired') return window.claude ? 'Sign in to Claude again, then retry.' : 'Sign in again (tap 👥), then retry.';
+  if (code === 'not_configured') return 'Photo reading is not switched on for the household yet. The AI key still needs adding on the server.';
+  if (code === 'daily_limit') return 'That is the most photo readings for one day. It resets tomorrow.';
+  if (code === 'not_member') return 'Join the household first (tap 👥).';
+  if (code === 'fetch_failed') return 'That web page could not be opened. Copy the recipe text from it and paste it instead.';
+  if (code === 'no_credit') return 'The AI account is out of credit. Add some at console.anthropic.com.';
+  if (code === 'offline') return 'No connection right now. Try again when you are online.';
   return 'Something went wrong. Try again.';
 }
 
@@ -2315,11 +2342,524 @@ function aiHide(e) {
   if (code === 'images_unavailable') ai.images = false;
 }
 
+// ══════════════════════════════════════════════════════════════
+// HOUSEHOLD SERVER (Supabase) for the hosted version: everyone signs in
+// with their own email, shares one household, and photos are read by
+// a small server function that holds the AI key. No Claude account needed.
+// ══════════════════════════════════════════════════════════════
+
+// Public by design: the anon key only lets signed-in household members
+// reach their own household's rows (see supabase/migrations).
+var SUPABASE_URL = '';
+var SUPABASE_ANON_KEY = '';
+var SUPA_JS_URL = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js';
+var SUPA_JS_SRI = 'sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV';
+var SUPA_SERVER_KEY = 'household-meals-server';
+var SUPA_INVITE_KEY = 'household-meals-invite';
+var supa = { url: '', key: '', client: null, user: null, household: null, members: [], db: null, msg: '', sentTo: '', busy: '' };
+
+function supaConfig() {
+  var url = SUPABASE_URL, key = SUPABASE_ANON_KEY;
+  if (!url || !key) {
+    try {
+      var c = JSON.parse(lsGet(SUPA_SERVER_KEY) || 'null');
+      if (c && c.url && c.key) { url = c.url; key = c.key; }
+    } catch (e) {}
+  }
+  return url && key ? { url: String(url).replace(/\/+$/, ''), key: String(key) } : null;
+}
+
+function readInviteFromUrl() {
+  var q;
+  try { q = new URLSearchParams(location.search); } catch (e) { return; }
+  var code = (q.get('join') || '').trim();
+  if (!code) return;
+  if (/^[A-Za-z0-9]{6,40}$/.test(code)) lsSet(SUPA_INVITE_KEY, code);
+  try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) {}
+}
+
+function loadScript(src, sri) {
+  return new Promise(function(res, rej) {
+    var s = document.createElement('script');
+    s.src = src;
+    if (sri) { s.integrity = sri; s.crossOrigin = 'anonymous'; }
+    s.onload = res;
+    s.onerror = function() { rej(new Error('script')); };
+    document.head.appendChild(s);
+  });
+}
+
+function initSupabase() {
+  var cfg = supaConfig();
+  if (!cfg) return;
+  supa.url = cfg.url; supa.key = cfg.key;
+  sync.status = 'connecting';
+  (window.supabase && window.supabase.createClient ? Promise.resolve() : loadScript(SUPA_JS_URL, SUPA_JS_SRI)).then(function() {
+    var sb = window.supabase.createClient(cfg.url, cfg.key, {
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: 'household-meals-auth' }
+    });
+    supa.client = sb;
+    sb.auth.onAuthStateChange(function(ev, session) {
+      var u = (session && session.user) || null;
+      var changed = (u ? u.id : '') !== (supa.user ? supa.user.id : '') || ev === 'INITIAL_SESSION';
+      supa.user = u;
+      // Never call Supabase from inside this callback: it can deadlock the auth lock.
+      if (changed) setTimeout(afterAuth, 0);
+    });
+  }, function() {
+    sync.status = 'local';
+    supa.msg = 'Could not load the sign-in tools. Check the connection and reload.';
+    scheduleRender();
+  });
+}
+
+// Sign-in steps happen inside the household screen, so redraw it unless someone is typing.
+function supaRender() {
+  var ae = document.activeElement;
+  var typing = ae && ae !== document.body && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName);
+  if (state.modal === 'household' && !state.recipeDetail && !typing) render();
+  else scheduleRender();
+}
+
+function afterAuth() {
+  if (!supa.user) {
+    stopSupaSync();
+    supa.household = null; supa.members = [];
+    sync.status = 'signedout';
+    supaRender();
+    return;
+  }
+  supa.sentTo = '';
+  sync.status = 'connecting';
+  supaRender();
+  var code = lsGet(SUPA_INVITE_KEY);
+  var p = Promise.resolve();
+  if (code) {
+    p = supa.client.rpc('join_household', { p_code: code }).then(function(r) {
+      try { localStorage.removeItem(SUPA_INVITE_KEY); } catch (e) {}
+      if (r.error) supa.msg = /bad_invite/.test(r.error.message || '') ? 'That invite link has expired. Ask for a new one.' : (r.error.message || 'Could not join.');
+      else showToast('You joined ' + (r.data && r.data.name ? r.data.name : 'the household'));
+    });
+  }
+  p.then(loadHousehold);
+}
+
+function loadHousehold() {
+  return supa.client.from('households').select('id,name,invite_code,created_by').limit(1).then(function(r) {
+    if (r.error) throw r.error;
+    var h = (r.data && r.data[0]) || null;
+    if (!h) { supa.household = null; sync.status = 'nohousehold'; supaRender(); return; }
+    var same = supa.household && supa.household.id === h.id && supa.db;
+    supa.household = h;
+    refreshMembers();
+    if (!same) {
+      stopSupaSync();
+      supa.db = makeSupaDb(supa.client, h.id);
+      startSync(supa.db);
+    }
+    ai.sample = makeSupaSample();
+    ai.images = true;
+    ai.maxImages = 4;
+    ai.urlImport = true;
+    supaRender();
+  }).catch(function(e) {
+    sync.status = 'error';
+    supa.msg = (e && e.message) || 'Could not reach the household server.';
+    supaRender();
+  });
+}
+
+function refreshMembers() {
+  if (!supa.household) return;
+  supa.client.from('household_members').select('user_id,email,role').eq('household_id', supa.household.id).then(function(m) {
+    supa.members = m.data || [];
+    supaRender();
+  });
+}
+
+function stopSupaSync() {
+  if (supa.db) supa.db.close();
+  supa.db = null;
+  clearTimeout(sync.timer);
+  sync.db = null; sync.ready = false; sync.readonly = false;
+  sync.synced = {}; sync.remote = {}; sync.live = {}; sync.chains = {};
+  sync.info = undefined; sync.settingsSnap = null;
+  ai.sample = null; ai.images = false; ai.urlImport = false;
+}
+
+// The shared store, shaped like the Claude artifact store so the sync engine above works unchanged.
+function makeSupaDb(sb, hid) {
+  var cache = {};          // coll -> { id: data }
+  var listeners = {};      // 'c:coll' or 'd:coll/id' -> [fn]
+  var errHandlers = [];
+  var loaded = false, closed = false, subscribedOnce = false;
+  var writer = uid() + uid();
+  var loadedPromise;
+
+  function meta() { return { fromCache: !loaded, hasPendingWrites: false }; }
+  function collSnap(c) {
+    var m = cache[c] || {};
+    return {
+      docs: Object.keys(m).map(function(id) { return { id: id, exists: true, data: function() { return m[id]; } }; }),
+      metadata: meta()
+    };
+  }
+  function docSnap(c, id) {
+    var m = cache[c] || {};
+    var has = Object.prototype.hasOwnProperty.call(m, id);
+    return { id: id, exists: has, data: function() { return has ? m[id] : undefined; }, metadata: meta() };
+  }
+  function emitColl(c) {
+    (listeners['c:' + c] || []).forEach(function(fn) { fn(collSnap(c)); });
+    Object.keys(listeners).forEach(function(k) {
+      if (k.indexOf('d:' + c + '/') === 0) { var id = k.slice(c.length + 3); listeners[k].forEach(function(fn) { fn(docSnap(c, id)); }); }
+    });
+  }
+  function put(c, id, data) {
+    var m = cache[c] || (cache[c] = {});
+    if (data == null) delete m[id]; else m[id] = data;
+  }
+  function split(path) { var i = path.indexOf('/'); return [path.slice(0, i), path.slice(i + 1)]; }
+  function mapErr(e) {
+    var err = new Error((e && e.message) || 'write failed');
+    var code = e && e.code;
+    err.code = code === '42501' ? 'invalid_argument' : (code === '23514' ? 'quota_exceeded' : (!code || /fetch|network/i.test(err.message) ? 'unavailable' : 'unknown'));
+    return err;
+  }
+
+  function fetchAll() {
+    var rows = [];
+    function page(from) {
+      return sb.from('docs').select('coll,id,data').eq('household_id', hid).eq('deleted', false)
+        .order('coll').order('id').range(from, from + 999).then(function(r) {
+          if (r.error) throw r.error;
+          rows = rows.concat(r.data || []);
+          return (r.data || []).length === 1000 ? page(from + 1000) : rows;
+        });
+    }
+    return page(0);
+  }
+
+  function refresh() {
+    if (closed) return Promise.resolve();
+    return fetchAll().then(function(rows) {
+      if (closed) return;
+      var next = {};
+      rows.forEach(function(r) { (next[r.coll] || (next[r.coll] = {}))[r.id] = r.data; });
+      var first = !loaded;
+      var colls = {};
+      Object.keys(next).concat(Object.keys(cache)).forEach(function(c) { colls[c] = true; });
+      var changed = Object.keys(colls).filter(function(c) { return JSON.stringify(next[c] || {}) !== JSON.stringify(cache[c] || {}); });
+      cache = next;
+      loaded = true;
+      if (first) {
+        var all = {};
+        Object.keys(listeners).forEach(function(k) { all[k.slice(2).split('/')[0]] = true; });
+        Object.keys(all).forEach(emitColl);
+      } else {
+        changed.forEach(emitColl);
+      }
+    });
+  }
+
+  loadedPromise = refresh().catch(function(e) {
+    errHandlers.forEach(function(fn) { fn(e); });
+    throw e;
+  });
+
+  var channel = sb.channel('household-' + hid)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'docs', filter: 'household_id=eq.' + hid }, function(p) {
+      var row = p && p.new;
+      if (!row || !row.coll || row.household_id !== hid) return;
+      if (row.writer === writer) return; // our own write; the app already has it
+      put(row.coll, row.id, row.deleted ? null : row.data);
+      if (loaded) emitColl(row.coll);
+    })
+    .subscribe(function(status) {
+      if (status === 'SUBSCRIBED') {
+        if (subscribedOnce && loaded) refresh().catch(function() {});
+        subscribedOnce = true;
+      }
+    });
+
+  function onVisible() {
+    if (document.visibilityState === 'visible' && loaded) refresh().catch(function() {});
+  }
+  document.addEventListener('visibilitychange', onVisible);
+
+  function write(c, id, data) {
+    put(c, id, data);
+    var row = { household_id: hid, coll: c, id: id, data: data, deleted: data == null, writer: writer, updated_at: new Date().toISOString() };
+    return sb.from('docs').upsert(row, { onConflict: 'household_id,coll,id' }).then(function(r) {
+      if (r.error) throw mapErr(r.error);
+    }, function(e) { throw mapErr(e); });
+  }
+
+  return {
+    collection: function(c) {
+      return {
+        onSnapshot: function(fn, err) {
+          (listeners['c:' + c] || (listeners['c:' + c] = [])).push(fn);
+          if (err) errHandlers.push(err);
+          if (loaded) setTimeout(function() { fn(collSnap(c)); }, 0);
+          return function() {};
+        }
+      };
+    },
+    doc: function(path) {
+      var p = split(path), c = p[0], id = p[1];
+      return {
+        set: function(data) { return write(c, id, data); },
+        delete: function() { return write(c, id, null); },
+        get: function() { return loadedPromise.then(function() { return docSnap(c, id); }); },
+        onSnapshot: function(fn, err) {
+          (listeners['d:' + path] || (listeners['d:' + path] = [])).push(fn);
+          if (err) errHandlers.push(err);
+          if (loaded) setTimeout(function() { fn(docSnap(c, id)); }, 0);
+          return function() {};
+        }
+      };
+    },
+    close: function() {
+      closed = true;
+      listeners = {};
+      document.removeEventListener('visibilitychange', onVisible);
+      try { sb.removeChannel(channel); } catch (e) {}
+    }
+  };
+}
+
+function blobToBase64(blob) {
+  return new Promise(function(res, rej) {
+    var fr = new FileReader();
+    fr.onload = function() { res(String(fr.result).split(',')[1] || ''); };
+    fr.onerror = function() { rej(new Error('read')); };
+    fr.readAsDataURL(blob);
+  });
+}
+
+function aiErr(code, detail) { var e = new Error(code); e.code = code; e.detail = detail || ''; return e; }
+
+// Photo and recipe reading through the household server's "ai" function (Claude Haiku).
+function makeSupaSample() {
+  return {
+    json: function(prompt, opts) {
+      opts = opts || {};
+      return Promise.all((opts.images || []).map(blobToBase64)).then(function(imgs) {
+        return supa.client.auth.getSession().then(function(s) {
+          var tok = s && s.data && s.data.session && s.data.session.access_token;
+          if (!tok) throw aiErr('session_expired');
+          return fetch(supa.url + '/functions/v1/ai', {
+            method: 'POST',
+            signal: opts.signal,
+            headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + tok, 'apikey': supa.key },
+            body: JSON.stringify({ prompt: prompt, images: imgs, url: opts.url || undefined, quick: opts.modelTier === 'quick' })
+          });
+        });
+      }).then(function(res) {
+        return res.json().catch(function() { return {}; }).then(function(j) {
+          if (res.ok && j && Object.prototype.hasOwnProperty.call(j, 'data')) return j.data;
+          var code = (j && j.error && j.error.code) ||
+            (res.status === 401 ? 'session_expired' : res.status === 404 ? 'not_configured' : res.status === 429 ? 'rate_limited' : 'server_error');
+          throw aiErr(code, j && j.error && j.error.message);
+        });
+      }, function(e) {
+        if (e && e.name === 'AbortError') throw aiErr('cancelled');
+        if (e && e.code) throw e;
+        throw aiErr('offline');
+      });
+    },
+    limits: function() { return Promise.resolve({ images: { maxCount: 4 } }); }
+  };
+}
+
+// ── Sign-in and household screens (inside 👥 Household > Sharing) ──
+
+function renderSupaSharing() {
+  var h = '';
+  if (supa.msg) h += '<div class="safety-banner">' + esc(supa.msg) + '</div>';
+  if (!supa.client) {
+    h += '<p class="fine-print" style="margin-top:0;">Connecting to the household server…</p>';
+    return h;
+  }
+  if (!supa.user) {
+    var invited = !!lsGet(SUPA_INVITE_KEY);
+    if (supa.sentTo) {
+      h += '<p class="fine-print" style="margin-top:0;">We emailed a sign-in link to <b>' + esc(supa.sentTo) + '</b>. Open it on this phone. ' +
+        'If the email has a 6-digit code, you can type it here instead.</p>';
+      h += '<div class="supa-row"><input id="supa-code" inputmode="numeric" autocomplete="one-time-code" placeholder="123456" maxlength="10">' +
+        '<button class="btn-primary" onclick="supaVerifyCode()"' + (supa.busy ? ' disabled' : '') + '>Sign in</button></div>';
+      h += '<button class="link-btn" onclick="supaRestart()">Use a different email</button>';
+    } else {
+      h += '<p class="fine-print" style="margin-top:0;">' + (invited
+        ? 'You have been invited to join a household. Sign in with your email to join. No password needed.'
+        : 'Sign in with your email to share the pantry, recipes, meal plan and grocery list with your household. No password needed.') + '</p>';
+      h += '<div class="supa-row"><input id="supa-email" type="email" autocomplete="email" placeholder="you@example.com">' +
+        '<button class="btn-primary" onclick="supaSendLink()"' + (supa.busy ? ' disabled' : '') + '>' + (supa.busy ? 'Sending…' : 'Email me a link') + '</button></div>';
+    }
+    return h;
+  }
+  h += '<p class="fine-print" style="margin-top:0;">Signed in as <b>' + esc(supa.user.email || '') + '</b>.</p>';
+  if (!supa.household) {
+    h += '<p class="fine-print">Join with the invite link someone in your household sent you, or paste the link or code here:</p>';
+    h += '<div class="supa-row"><input id="supa-join" placeholder="Invite link or code"><button class="btn-primary" onclick="supaJoin()">Join</button></div>';
+    h += '<p class="fine-print" style="margin-top:14px;">Setting this up for the first time? Start the household. What is on this phone gets copied in.</p>';
+    h += '<button class="btn-secondary" onclick="supaCreateHousehold()"' + (supa.busy ? ' disabled' : '') + '>Start our household</button>';
+  } else {
+    var link = location.origin + location.pathname + '?join=' + encodeURIComponent(supa.household.invite_code);
+    var people = supa.members.map(function(m) { return m.email || 'someone'; });
+    h += '<p class="fine-print">Shared live with ' + (people.length > 1 ? esc(people.join(', ')) : 'just you so far') + '.</p>';
+    h += '<label style="margin-top:6px;">Invite someone</label>';
+    h += '<p class="fine-print" style="margin-top:0;">Send them this link. They open it, sign in with their email, and they are in.</p>';
+    h += '<div class="supa-row"><input id="supa-invite" readonly value="' + esc(link) + '" onclick="this.select()">' +
+      '<button class="btn-secondary" onclick="supaShareInvite()">' + (navigator.share ? 'Share' : 'Copy') + '</button></div>';
+    var owner = supa.members.some(function(m) { return m.user_id === supa.user.id && m.role === 'owner'; });
+    if (owner) h += '<button class="link-btn" onclick="supaNewInvite()">Make a new link (the old one stops working)</button> ';
+  }
+  h += '<div style="margin-top:10px;"><button class="link-btn" onclick="supaSignOut()">Sign out</button></div>';
+  return h;
+}
+
+function renderServerSetup() {
+  var h = '<details style="margin-top:10px;"><summary class="fine-print">Household server settings</summary>';
+  h += '<p class="fine-print">Paste the Project URL and the anon (public) key from your Supabase project (Project Settings, API).</p>';
+  h += '<input id="supa-url" placeholder="https://xxxx.supabase.co" style="width:100%; margin-bottom:6px;">';
+  h += '<input id="supa-key" placeholder="anon key" style="width:100%; margin-bottom:6px;">';
+  h += '<button class="btn-secondary" onclick="supaSaveServer()">Save and reload</button></details>';
+  return h;
+}
+
+window.supaSendLink = function() {
+  var el = document.getElementById('supa-email');
+  var email = el ? el.value.trim() : '';
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { showToast('Type your email address'); return; }
+  supa.busy = 'send'; supa.msg = '';
+  render();
+  supa.client.auth.signInWithOtp({ email: email, options: { emailRedirectTo: location.origin + location.pathname, shouldCreateUser: true } }).then(function(r) {
+    supa.busy = '';
+    if (r.error) {
+      supa.msg = /rate|seconds|too many/i.test(r.error.message || '') ? 'Too many sign-in emails just now. Wait a minute and try again.' : r.error.message;
+    } else {
+      supa.sentTo = email;
+    }
+    render();
+  });
+};
+
+window.supaVerifyCode = function() {
+  var el = document.getElementById('supa-code');
+  var code = el ? el.value.replace(/\s/g, '') : '';
+  if (!code) { showToast('Type the code from the email'); return; }
+  supa.busy = 'verify'; supa.msg = '';
+  render();
+  supa.client.auth.verifyOtp({ email: supa.sentTo, token: code, type: 'email' }).then(function(r) {
+    supa.busy = '';
+    if (r.error) supa.msg = 'That code did not work. Check it, or use the link in the email.';
+    render();
+  });
+};
+
+window.supaRestart = function() { supa.sentTo = ''; supa.msg = ''; render(); };
+
+window.supaCreateHousehold = function() {
+  supa.busy = 'create'; supa.msg = '';
+  render();
+  supa.client.rpc('create_household', { p_name: 'Our household' }).then(function(r) {
+    supa.busy = '';
+    if (r.error) {
+      supa.msg = /household_exists/.test(r.error.message || '') ? 'A household already exists on this server. Ask someone in it for the invite link.' : r.error.message;
+      render();
+      return;
+    }
+    loadHousehold();
+  });
+};
+
+window.supaJoin = function() {
+  var el = document.getElementById('supa-join');
+  var raw = el ? el.value.trim() : '';
+  var m = raw.match(/[?&]join=([A-Za-z0-9]+)/);
+  var code = m ? m[1] : raw;
+  if (!/^[A-Za-z0-9]{6,40}$/.test(code)) { showToast('Paste the whole invite link'); return; }
+  lsSet(SUPA_INVITE_KEY, code);
+  supa.msg = '';
+  afterAuth();
+};
+
+window.supaShareInvite = function() {
+  var el = document.getElementById('supa-invite');
+  var link = el ? el.value : '';
+  if (navigator.share) {
+    navigator.share({ title: 'Household Meals', text: 'Join our household meal planner', url: link }).catch(function() {});
+  } else if (navigator.clipboard) {
+    navigator.clipboard.writeText(link).then(function() { showToast('Invite link copied'); }, function() { if (el) el.select(); });
+  } else if (el) { el.select(); }
+};
+
+window.supaNewInvite = function() {
+  if (!confirmTap('newInvite', 'Tap again to replace the invite link')) return;
+  supa.client.rpc('new_invite_code', { p_household: supa.household.id }).then(function(r) {
+    if (r.error) { showToast(r.error.message); return; }
+    supa.household.invite_code = r.data;
+    render();
+    showToast('New invite link made');
+  });
+};
+
+window.supaSignOut = function() {
+  if (!confirmTap('signOut', 'Tap again to sign out. Your data stays in the household.')) return;
+  supa.client.auth.signOut().then(function() { render(); });
+};
+
+window.supaSaveServer = function() {
+  var u = (document.getElementById('supa-url') || {}).value || '';
+  var k = (document.getElementById('supa-key') || {}).value || '';
+  u = u.trim().replace(/\/+$/, ''); k = k.trim();
+  if (!/^https:\/\/[A-Za-z0-9-]+\.supabase\.co$/.test(u) || k.length < 20) { showToast('Check the URL and key'); return; }
+  lsSet(SUPA_SERVER_KEY, JSON.stringify({ url: u, key: k }));
+  location.reload();
+};
+
+// ── Open Food Facts: free product lookup by barcode ──
+function offLookup(code) {
+  code = String(code || '').replace(/\D/g, '');
+  if (code.length < 8 || window.claude) return Promise.resolve(null);
+  var ctl = window.AbortController ? new AbortController() : null;
+  var t = ctl ? setTimeout(function() { ctl.abort(); }, 9000) : null;
+  return fetch('https://world.openfoodfacts.org/api/v2/product/' + code + '.json?fields=product_name,product_name_en,generic_name,brands,quantity,serving_size,nutriments,categories_tags',
+    ctl ? { signal: ctl.signal } : {}).then(function(r) { return r.ok ? r.json() : null; })
+    .then(function(j) { clearTimeout(t); return j && j.status === 1 && j.product ? j.product : null; })
+    .catch(function() { clearTimeout(t); return null; });
+}
+
+function offNutrition(prod) {
+  var n = prod && prod.nutriments;
+  if (!n) return null;
+  var per = n['energy-kcal_serving'] != null ? '_serving' : (n['energy-kcal_100g'] != null ? '_100g' : null);
+  if (!per) return null;
+  function g(k, mul) { var v = n[k + per]; return v == null || isNaN(Number(v)) ? null : Math.round(Number(v) * (mul || 1) * 10) / 10; }
+  return {
+    servingSize: per === '_serving' ? (prod.serving_size || '1 serving') : '100 g',
+    calories: g('energy-kcal'), fat_g: g('fat'), carbs_g: g('carbohydrates'), fiber_g: g('fiber'),
+    sugar_g: g('sugars'), protein_g: g('proteins'), sodium_mg: g('sodium', 1000),
+    source: 'openfoodfacts', updatedAt: Date.now()
+  };
+}
+
+function offPrefill(prod, code) {
+  if (!prod) return null;
+  var name = String(prod.product_name_en || prod.product_name || prod.generic_name || '').trim();
+  if (!name) return null;
+  var brand = String(prod.brands || '').split(',')[0].trim();
+  return { name: name, brand: brand, size: String(prod.quantity || '').trim(), barcode: code,
+    category: categorizeIngredient(name), nutrition: offNutrition(prod) };
+}
+
 // Re-encode a phone photo as a JPEG Claude can read (iPhone HEIC included, where the browser can decode it).
 function prepImage(file) {
   if (!window.createImageBitmap) return Promise.resolve(file);
   return createImageBitmap(file).then(function(bmp) {
-    var max = 2400, w = bmp.width, h = bmp.height, k = Math.min(1, max / Math.max(w, h));
+    var max = 2400, w = bmp.width, h = bmp.height, k = Math.min(1, max / Math.max(w, h), Math.sqrt(3700000 / (w * h)));
     var c = document.createElement('canvas');
     c.width = Math.round(w * k); c.height = Math.round(h * k);
     c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
@@ -2389,7 +2929,7 @@ function renderPantryTab() {
   html += '<button onclick="openNewPantryItem()">＋<span>Add by hand</span></button>';
   html += '</div>';
   if (!(ai.sample && ai.images)) {
-    html += '<p class="fine-print">Shelf photos are read by Claude, so they work when this app is opened in Claude.</p>';
+    html += '<p class="fine-print">' + (supa.url ? 'Sign in and join your household (tap 👥) to add things from a shelf photo.' : 'Shelf photos are read by Claude, so they work when this app is opened in Claude.') + '</p>';
   }
 
   if (!items.length) {
@@ -2411,7 +2951,7 @@ function renderPantryTab() {
   });
   html += '</div>';
   html += '<input class="search-box" type="search" placeholder="🔍 Search pantry..." value="' + esc(state.pantrySearch) + '" oninput="setPantrySearch(this.value)">';
-  if (noNutri && (ai.sample || sync.status === 'local')) {
+  if (noNutri && (ai.sample || !window.claude)) {
     html += '<button class="link-btn" onclick="fillNutrition()">✨ Add nutrition for ' + noNutri + ' item' + (noNutri === 1 ? '' : 's') + '</button>';
   }
 
@@ -2579,7 +3119,7 @@ function renderPantryItemModal() {
   if (state.pantryBusy) html += '<div class="nutrition-loading">' + esc(state.pantryBusy) + '</div>';
   html += '<div class="data-row">';
   if (ai.sample && ai.images) html += '<label>📷 Nutrition label<input type="file" accept="image/*" capture="environment" hidden onchange="readLabelFromPhoto(this)"></label>';
-  if (!d.nutrition) html += '<button onclick="estimateDraftNutrition()">✨ Estimate typical values</button>';
+  if (!d.nutrition) html += '<button onclick="estimateDraftNutrition()">' + (window.claude ? '✨ Estimate typical values' : '🔎 Look up nutrition') + '</button>';
   html += '</div></div>';
 
   html += '<div class="form-group" style="margin-top:12px;"><label for="pi-notes">Notes</label><input id="pi-notes" value="' + esc(d.notes || '') + '" placeholder="e.g., opened, top shelf"></div>';
@@ -2690,31 +3230,51 @@ window.readLabelFromPhoto = function(input) {
   });
 };
 
-// Typical values: Claude where available, else USDA FoodData Central (works when the app runs outside Claude).
-function estimateNutritionFor(list) {
-  if (ai.sample) {
-    var lines = list.map(function(p) { return '- id ' + p.id + ': ' + p.name + (p.brand ? ' (' + p.brand + ')' : '') + (p.size ? ', ' + p.size : ''); }).join('\n');
-    return ai.sample.json('Give typical nutrition facts per standard US label serving for each grocery item below, ' +
-      'as you would find for the generic product in USDA FoodData Central. Use the brand only as a hint. ' +
-      'If an item is too vague or not a food, give null for it.\n\n' + lines + '\n\nReply with only JSON: {"items":[{"id":"the id given","nutrition":' + NUTRI_JSON + ' or null}]}',
-      { modelTier: 'quick' }).then(function(r) {
-      var out = {};
-      ((r && r.items) || []).forEach(function(x) {
-        if (x && x.id && x.nutrition && x.nutrition.calories != null) out[x.id] = Object.assign({}, x.nutrition, { source: 'estimate', updatedAt: Date.now() });
-      });
-      return out;
+// Nutrition, in this order: Open Food Facts by barcode, USDA FoodData Central by name,
+// then a typical-values estimate from the AI for anything still missing.
+// Inside Claude the web lookups are blocked, so it goes straight to the estimate.
+function aiEstimateNutrition(list) {
+  var lines = list.map(function(p) { return '- id ' + p.id + ': ' + p.name + (p.brand ? ' (' + p.brand + ')' : '') + (p.size ? ', ' + p.size : ''); }).join('\n');
+  return ai.sample.json('Give typical nutrition facts per standard US label serving for each grocery item below, ' +
+    'as you would find for the generic product in USDA FoodData Central. Use the brand only as a hint. ' +
+    'If an item is too vague or not a food, give null for it.\n\n' + lines + '\n\nReply with only JSON: {"items":[{"id":"the id given","nutrition":' + NUTRI_JSON + ' or null}]}',
+    { modelTier: 'quick' }).then(function(r) {
+    var out = {};
+    ((r && r.items) || []).forEach(function(x) {
+      if (x && x.id && x.nutrition && x.nutrition.calories != null) out[x.id] = Object.assign({}, x.nutrition, { source: 'estimate', updatedAt: Date.now() });
     });
-  }
+    return out;
+  });
+}
+
+function usdaNutrition(list) {
   var out = {};
   return Promise.all(list.map(function(p) {
     return fetchNutritionForIngredient(p.name).then(function(e) {
       if (!e) return;
       function g(k) { return e.nutrients[k] ? Math.round(e.nutrients[k].value * 10) / 10 : null; }
-      out[p.id] = { servingSize: '100 g', calories: g('Energy'), protein_g: g('Protein'), fat_g: g('Total lipid (fat)'),
+      var n = { servingSize: '100 g', calories: g('Energy'), protein_g: g('Protein'), fat_g: g('Total lipid (fat)'),
         carbs_g: g('Carbohydrate, by difference'), fiber_g: g('Fiber, total dietary'), sugar_g: g('Total Sugars'),
         sodium_mg: g('Sodium, Na'), source: 'usda', updatedAt: Date.now() };
-    });
+      if (n.calories != null) out[p.id] = n;
+    }).catch(function() {});
   })).then(function() { return out; });
+}
+
+function estimateNutritionFor(list) {
+  if (window.claude && ai.sample) return aiEstimateNutrition(list);
+  var out = {};
+  return Promise.all(list.filter(function(p) { return p.barcode; }).map(function(p) {
+    return offLookup(p.barcode).then(function(prod) { var n = offNutrition(prod); if (n && n.calories != null) out[p.id] = n; });
+  })).then(function() {
+    var rest = list.filter(function(p) { return !out[p.id]; });
+    return rest.length ? usdaNutrition(rest) : {};
+  }).then(function(m) {
+    Object.assign(out, m);
+    var left = list.filter(function(p) { return !out[p.id]; });
+    if (!left.length || !ai.sample) return out;
+    return aiEstimateNutrition(left).then(function(m2) { return Object.assign(out, m2); }, function() { return out; });
+  });
 }
 
 window.estimateDraftNutrition = function() {
@@ -2863,16 +3423,27 @@ window.runScan = function(input) {
             return 'done';
           }
         }
-        if (!canAI) {
-          state.modal = null;
-          openNewPantryItem({ barcode: code || '', location: sc.location });
-          if (!code) showToast('No barcode found. Fill it in by hand.');
-          return 'done';
-        }
-        sc.code = code || '';
-        sc.note = 'Claude is reading the package…';
-        if (state.modal === 'photoScan') render();
-        return ai.sample.json(ITEM_PROMPT(LOCATION_LABEL[sc.location].toLowerCase(), code), { images: imgs, signal: sc.ctl.signal });
+        var lookup = code ? (sc.note = 'Looking up the barcode…', render(), offLookup(code)) : Promise.resolve(null);
+        return lookup.then(function(prod) {
+          if (!state.scan || state.modal !== 'photoScan') return 'done';
+          var pre = offPrefill(prod, code);
+          if (pre) {
+            state.modal = null;
+            openNewPantryItem(Object.assign(pre, { location: sc.location }));
+            showToast('Found it in Open Food Facts. Add the best-by date.');
+            return 'done';
+          }
+          if (!canAI) {
+            state.modal = null;
+            openNewPantryItem({ barcode: code || '', location: sc.location });
+            showToast(code ? 'Not in Open Food Facts. Fill it in by hand.' : 'No barcode found. Fill it in by hand.');
+            return 'done';
+          }
+          sc.code = code || '';
+          sc.note = 'Claude is reading the package…';
+          if (state.modal === 'photoScan') render();
+          return ai.sample.json(ITEM_PROMPT(LOCATION_LABEL[sc.location].toLowerCase(), code), { images: imgs, signal: sc.ctl.signal });
+        });
       });
     }
     return ai.sample.json(SHELF_PROMPT(LOCATION_LABEL[sc.location].toLowerCase()), { images: imgs, signal: sc.ctl.signal });
@@ -3481,6 +4052,10 @@ function renderRecipeImportModal() {
     html += '<div class="nutrition-loading"><div class="spinner"></div>Claude is reading the recipe…</div>';
     html += '<div class="modal-actions"><button class="btn-secondary" onclick="stopRecipeImport()">Stop</button></div>';
   } else {
+    if (ai.urlImport) {
+      html += '<div class="form-group"><label for="ri-url">From a web link</label>';
+      html += '<div class="supa-row"><input id="ri-url" type="url" inputmode="url" placeholder="https://…" style="flex:1;"><button class="btn-primary" onclick="importRecipeUrl()">Import</button></div></div>';
+    }
     if (ai.images) {
       html += '<div class="shot-row">';
       html += '<label class="btn-primary shot">📷 Take photo<input type="file" accept="image/*" capture="environment" hidden onchange="importRecipePhoto(this)"></label>';
@@ -3491,7 +4066,7 @@ function renderRecipeImportModal() {
     html += '<div class="form-group"><label for="ri-text">' + (ai.images ? 'Or paste the recipe text' : 'Paste the recipe text') + '</label>';
     html += '<textarea id="ri-text" placeholder="Copy the ingredients and steps from a website and paste them here"></textarea></div>';
     html += '<button class="btn-primary" style="width:100%" onclick="importRecipeText()">Read pasted text</button>';
-    html += '<p class="fine-print">Importing straight from a web link needs the app to fetch the page, which only works in the version hosted outside Claude.</p>';
+    if (!ai.urlImport) html += '<p class="fine-print">Importing straight from a web link needs the app to fetch the page, which only works in the version hosted outside Claude.</p>';
     if (ri.error) html += '<div class="safety-banner">' + esc(ri.error) + '</div>';
   }
   html += '</div></div>';
@@ -3519,7 +4094,7 @@ function runRecipeImport(input, opts) {
     state.recipeDraft = {
       title: String(rec.title), servings: Number(rec.servings) || 4,
       prepTime: Number(rec.prepTime) || '', cookTime: Number(rec.cookTime) || '',
-      sourceUrl: '', instructions: String(rec.instructions || '') + (rec.source ? '\n\nSource: ' + rec.source : ''),
+      sourceUrl: opts.url || '', instructions: String(rec.instructions || '') + (rec.source ? '\n\nSource: ' + rec.source : ''),
       ingredients: (rec.ingredients || []).filter(function(g) { return g && g.name; }).map(function(g) {
         return { name: String(g.name), quantity: Number(g.quantity) || '', unit: String(g.unit || '') };
       }),
@@ -3546,6 +4121,14 @@ window.importRecipePhoto = function(input) {
   Promise.all(files.map(prepImage)).then(function(imgs) {
     runRecipeImport('The photo(s) show a recipe, for example a cookbook page, a recipe card or a screenshot. Transcribe it. ' + RECIPE_JSON, { images: imgs });
   });
+};
+
+window.importRecipeUrl = function() {
+  var el = document.getElementById('ri-url');
+  var url = el ? el.value.trim() : '';
+  if (url && !/^https?:\/\//i.test(url)) url = 'https://' + url;
+  try { url = new URL(url).href; } catch (e) { showToast('Paste the whole web address'); return; }
+  runRecipeImport('Above is the text of a recipe web page (structured recipe data when the site provides it). Pull out the recipe. ' + RECIPE_JSON, { url: url });
 };
 
 window.importRecipeText = function() {
@@ -3631,14 +4214,17 @@ if (state.recipes.length === 0 && !lsGet('household-meals-demo-loaded')) {
       updatedAt: Date.now()
     }
   ];
+  demoRecipes.forEach(function(r) { r.isDemo = true; }); // not copied into a household someone else already filled
   state.recipes = demoRecipes;
   saveState();
   lsSet('household-meals-demo-loaded', '1');
   render();
 }
 
+readInviteFromUrl();
 render();
-initCapabilities();
+if (window.claude && typeof window.claude.use === 'function') initCapabilities();
+else initSupabase();
 
 })(); // IIFE
 </script>
