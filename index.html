@@ -1516,6 +1516,45 @@ function estimateGrams(quantity, unit, name) {
   return quantity * 100; // default fallback
 }
 
+var WEIGHT_UNITS = { g:1, gram:1, grams:1, gr:1, kg:1, kilogram:1, kilograms:1,
+  oz:1, ounce:1, ounces:1, lb:1, lbs:1, pound:1, pounds:1 };
+
+// Volume units, in teaspoons, so a USDA "1 cup" weight can also price a tbsp.
+var VOLUME_TSP = { tsp:1, teaspoon:1, teaspoons:1, tbsp:3, tablespoon:3, tablespoons:3,
+  cup:48, cups:48 };
+
+// Grams for `quantity unit` from USDA's measures for the matched food, or null.
+function usdaVolumeGrams(quantity, unit, portions) {
+  var tsp = VOLUME_TSP[unit];
+  if (!tsp || !portions || !portions.length) return null;
+  var names = { 1: /^(tsp|teaspoons?)\b/, 3: /^(tbsp|tablespoons?)\b/, 48: /^cups?\b/ };
+  // Prefer a measure in the same unit, then any other volume measure.
+  var order = [tsp].concat([48, 3, 1].filter(function(t) { return t !== tsp; }));
+  for (var o = 0; o < order.length; o++) {
+    for (var i = 0; i < portions.length; i++) {
+      var m = /^\s*([\d.]+(?:\/\d+)?)?\s*(.*)$/.exec(portions[i].text.toLowerCase());
+      var amount = 1;
+      if (m[1]) amount = m[1].indexOf('/') !== -1 ? Number(m[1].split('/')[0]) / Number(m[1].split('/')[1]) : Number(m[1]);
+      if (!(amount > 0) || !names[order[o]].test(m[2])) continue;
+      var gramsPerTsp = portions[i].gramWeight / (amount * order[o]);
+      return quantity * tsp * gramsPerTsp;
+    }
+  }
+  return null;
+}
+
+// Weight of one ingredient line, and how it was worked out:
+// 'weight' = the recipe gave a weight, 'usda' = USDA's measure for this food,
+// 'assumed' = a generic guess (volume as water, or a typical item size).
+function ingredientGrams(ing, entry) {
+  var unit = (ing.unit || '').toLowerCase().trim();
+  var qty = parseFloat(ing.quantity) || 0;
+  if (!qty) return { grams: 0, basis: 'none' };
+  var usda = usdaVolumeGrams(qty, unit, entry && entry.portions);
+  if (usda != null) return { grams: usda, basis: 'usda' };
+  return { grams: estimateGrams(qty, ing.unit, ing.name), basis: WEIGHT_UNITS[unit] ? 'weight' : 'assumed' };
+}
+
 function fetchNutritionForIngredient(ingName) {
   var normName = normalizeName(ingName);
 
@@ -1575,11 +1614,21 @@ function fetchNutritionForIngredient(ingName) {
         }
       }
 
+      // USDA's own household measures for this food (e.g. "1 cup" = 125 g for flour).
+      var portions = [];
+      for (var pi = 0; pi < (food.foodMeasures || []).length; pi++) {
+        var fm = food.foodMeasures[pi];
+        if (fm && fm.gramWeight > 0 && fm.disseminationText) {
+          portions.push({ text: String(fm.disseminationText), gramWeight: Number(fm.gramWeight) });
+        }
+      }
+
       var entry = {
         fdcId: food.fdcId,
         description: food.description,
         dataType: food.dataType,
         nutrients: nutrients, // per 100g
+        portions: portions,
         gramWeight: 100
       };
 
@@ -1606,12 +1655,13 @@ function calculateRecipeNutrition(recipe) {
   var servings = recipe.servings || 4;
   var promises = [];
 
-  for (var i = 0; i < recipe.ingredients.length; i++) {
-    var ing = recipe.ingredients[i];
+  // forEach gives each lookup its own ingredient. (A plain for loop with `var`
+  // made every result use the last ingredient's quantity and unit.)
+  recipe.ingredients.forEach(function(ing) {
     promises.push(fetchNutritionForIngredient(ing.name).then(function(entry) {
       return { ingredient: ing, entry: entry };
     }));
-  }
+  });
 
   return Promise.all(promises).then(function(results) {
     // Sum up nutrients per 100g for each ingredient, scaled by estimated grams
@@ -1632,7 +1682,8 @@ function calculateRecipeNutrition(recipe) {
         continue;
       }
 
-      var grams = estimateGrams(ing.quantity, ing.unit, ing.name);
+      var est = ingredientGrams(ing, entry);
+      var grams = est.grams;
       var scale = grams / 100; // scale from per-100g to actual grams
 
       ingredientDetails.push({
@@ -1640,7 +1691,8 @@ function calculateRecipeNutrition(recipe) {
         matched: true,
         usdaName: entry.description,
         fdcId: entry.fdcId,
-        grams: Math.round(grams)
+        grams: Math.round(grams),
+        gramsBasis: est.basis
       });
 
       for (var nutName in entry.nutrients) {
@@ -1747,9 +1799,13 @@ function loadAndRenderNutrition(recipe) {
       html += '<div class="nutrition-source">';
       html += '📊 ' + matchedCount + ' of ' + result.ingredientDetails.length + ' ingredients matched to USDA FoodData Central';
       if (unmatchedCount > 0) {
-        html += '<br>Not found: ' + result.ingredientDetails.filter(function(d) { return !d.matched; }).map(function(d) { return d.name; }).join(', ');
+        html += '<br>Not found: ' + result.ingredientDetails.filter(function(d) { return !d.matched; }).map(function(d) { return esc(d.name); }).join(', ');
       }
-      html += '<br>Values are estimates based on standard unit-to-gram conversions.';
+      var assumed = result.ingredientDetails.filter(function(d) { return d.matched && d.gramsBasis === 'assumed'; });
+      if (assumed.length) {
+        html += '<br>Weight guessed for: ' + assumed.map(function(d) { return esc(d.name); }).join(', ') + '. Entering grams makes these exact.';
+      }
+      html += '<br>Values are estimates from USDA data.';
       html += '</div>';
     }
 
