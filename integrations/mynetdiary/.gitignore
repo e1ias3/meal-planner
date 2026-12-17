@@ -1,0 +1,6 @@
+# Real MyNetDiary exports hold personal health data. Never commit them.
+*.pdf
+*.xls
+*.xlsx
+*.csv
+node_modules/

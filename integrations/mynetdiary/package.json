@@ -1,0 +1,9 @@
+{
+  "name": "meal-planner-mynetdiary",
+  "private": true,
+  "type": "module",
+  "description": "Reads a MyNetDiary Food Report PDF export into normalized intake records. No dependencies at runtime; pdf.js is passed in by the caller.",
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  }
+}
